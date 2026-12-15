@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 
 const { colors } = CONFIG;
 const YAW = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 };
-const SCARF = { chaser: colors.scarfChaser };
+export const SCARF = { chaser: colors.scarfChaser, ambusher: colors.scarfAmbusher, wanderer: colors.scarfWanderer };
 
 function angleDelta(a, b) {
   return Math.atan2(Math.sin(b - a), Math.cos(b - a));

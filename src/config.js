@@ -27,6 +27,8 @@ export const CONFIG = {
     nest: 0x2b1f3a,
     koliuchka: 0x3fae4a,
     scarfChaser: 0xe8384f,
+    scarfAmbusher: 0x3b82f6,
+    scarfWanderer: 0xffc94a,
     rocketBody: 0xf3f1ea,
     rocketAccent: 0xe8384f,
     rocketFlame: 0xffa531,
@@ -61,9 +63,13 @@ export const CONFIG = {
     speed: 3.4,
     hitDistance: 0.5, // cells between centres that count as a touch
     firstExitDelay: 2, // seconds in the nest at the start of a round / after a hit
-    releaseInterval: 3, // seconds between nest exits (later: step 9)
-    scatterTime: 7,
-    chaseTime: 20,
+    releaseInterval: 3, // seconds between nest exits
+    scatterTime: 7, // seconds each enemy heads to its own corner
+    chaseTime: 20, // seconds of chasing between scatters
+    ambushAhead: 4, // the ambusher aims this many cells ahead of the player
+    wandererChaseRange: 5, // the wanderer only chases when this close (maze steps)
+    // Enemies per round: index = round - 1, the last value repeats.
+    countByRound: [3, 3, 4],
   },
   boss: {
     health: 3, // later: step 10

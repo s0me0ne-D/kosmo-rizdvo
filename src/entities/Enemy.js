@@ -1,24 +1,26 @@
 import { CONFIG } from '../config.js';
 import { DIR_VEC } from '../input/Input.js';
-import { chooseDirection } from '../systems/AI.js';
+import { chooseDirection, targetFor, ENEMY_TYPES } from '../systems/AI.js';
 
 /**
  * Koliuchka (enemy) on the grid. Pure logic, no three.js.
  * Moves continuously from cell to cell; at every cell centre it asks the AI
- * for the next direction towards its target.
+ * for its target (depends on type and phase) and the next direction.
  */
 export class Enemy {
   /**
    * @param grid level Grid
    * @param nest {x, y} cell where it spawns and returns after a hit
-   * @param opts { type, speed (cells/s), delay (s in the nest before leaving) }
+   * @param opts { type, corner {x,y} for scatter, speed (cells/s), delay (s in the nest) }
    */
   constructor(grid, nest, opts = {}) {
     this.grid = grid;
     this.nest = nest;
-    this.type = opts.type ?? 'chaser';
+    this.type = opts.type ?? ENEMY_TYPES.CHASER;
+    this.corner = opts.corner ?? nest;
     this.speed = opts.speed ?? CONFIG.enemies.speed;
     this.startDelay = opts.delay ?? CONFIG.enemies.firstExitDelay;
+    this.target = null;
     this.reset();
   }
 
@@ -46,15 +48,20 @@ export class Enemy {
     return this.wait > 0;
   }
 
-  /** @param target {x, y} cell to chase */
-  update(dt, target) {
+  #plan(ctx, currentDir) {
+    this.target = targetFor(this, ctx);
+    return chooseDirection(this.grid, this.x, this.y, currentDir, this.target);
+  }
+
+  /** @param ctx { grid, player, phase } */
+  update(dt, ctx) {
     this.prev = this.pos;
     if (this.wait > 0) {
       this.wait -= dt;
       return;
     }
     if (!this.dir) {
-      this.dir = chooseDirection(this.grid, this.x, this.y, null, target);
+      this.dir = this.#plan(ctx, null);
       if (!this.dir) return;
       this.facing = this.dir;
     }
@@ -65,7 +72,7 @@ export class Enemy {
       this.y += v.y;
       this.progress -= 1;
       // Re-plan at every cell, so the path follows the player.
-      const next = chooseDirection(this.grid, this.x, this.y, this.dir, target);
+      const next = this.#plan(ctx, this.dir);
       if (!next) {
         this.dir = null;
         this.progress = 0;
