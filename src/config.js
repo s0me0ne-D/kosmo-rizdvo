@@ -25,6 +25,8 @@ export const CONFIG = {
     tree: 0x1f8a5b,
     treeTrunk: 0x6b3f22,
     nest: 0x2b1f3a,
+    koliuchka: 0x3fae4a,
+    scarfChaser: 0xe8384f,
     rocketBody: 0xf3f1ea,
     rocketAccent: 0xe8384f,
     rocketFlame: 0xffa531,
@@ -53,7 +55,12 @@ export const CONFIG = {
     boss: 1000, // later: step 10
   },
   enemies: {
-    speedFactor: 0.9, // of player speed (later: step 8)
+    // Cells per second. The player steps one cell per key press (6 cells/s while
+    // a key is held), so enemies are clearly slower than a running player but
+    // still catch a hesitant one.
+    speed: 3.4,
+    hitDistance: 0.5, // cells between centres that count as a touch
+    firstExitDelay: 2, // seconds in the nest at the start of a round / after a hit
     releaseInterval: 3, // seconds between nest exits (later: step 9)
     scatterTime: 7,
     chaseTime: 20,

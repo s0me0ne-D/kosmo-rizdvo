@@ -1,0 +1,99 @@
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+
+const { colors } = CONFIG;
+const YAW = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 };
+const SCARF = { chaser: colors.scarfChaser };
+
+function angleDelta(a, b) {
+  return Math.atan2(Math.sin(b - a), Math.cos(b - a));
+}
+
+/**
+ * Placeholder Koliuchka: a spiky green fluff ball with one big eye and a
+ * scarf in its type's colour. Bounces while it moves. Display only.
+ */
+export class EnemyView {
+  constructor(scene, grid, enemy) {
+    this.grid = grid;
+    this.enemy = enemy;
+    this.root = new THREE.Group();
+    this.root.name = 'koliuchka';
+    this.body = new THREE.Group();
+    this.root.add(this.body);
+    const s = grid.cellSize;
+
+    const fur = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.3 * s, 1),
+      new THREE.MeshStandardMaterial({ color: colors.koliuchka, roughness: 0.9, flatShading: true }),
+    );
+    // Little spikes: a second, smaller-detail shell slightly rotated.
+    const spikes = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.33 * s, 0),
+      new THREE.MeshStandardMaterial({ color: 0x2e8a3a, roughness: 1, flatShading: true }),
+    );
+    spikes.rotation.set(0.4, 0.7, 0.2);
+
+    const eyeWhite = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12 * s, 16, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }),
+    );
+    eyeWhite.position.set(0, 0.08 * s, 0.25 * s);
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055 * s, 12, 8),
+      new THREE.MeshStandardMaterial({ color: 0x111111 }),
+    );
+    pupil.position.set(0, 0.08 * s, 0.355 * s);
+
+    const scarf = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24 * s, 0.06 * s, 8, 20),
+      new THREE.MeshStandardMaterial({ color: SCARF[enemy.type] ?? colors.scarfChaser, roughness: 0.8 }),
+    );
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = -0.14 * s;
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08 * s, 0.2 * s, 0.03 * s), scarf.material);
+    tail.position.set(0.12 * s, -0.24 * s, -0.2 * s);
+    tail.rotation.z = 0.3;
+
+    this.body.add(fur, spikes, eyeWhite, pupil, scarf, tail);
+    this.body.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
+    this.yaw = 0;
+    this.time = Math.random() * 10;
+    this.snap();
+    scene.add(this.root);
+  }
+
+  snap() {
+    const p = this.grid.toWorld(this.enemy.x, this.enemy.y);
+    this.root.position.set(p.x, 0, p.z);
+    this.yaw = YAW[this.enemy.facing];
+  }
+
+  set visible(v) {
+    this.root.visible = v;
+  }
+
+  dispose(scene) {
+    scene.remove(this.root);
+  }
+
+  render(alpha, dt) {
+    const e = this.enemy;
+    this.time += dt;
+    const a = e.prev;
+    const b = e.pos;
+    const p = this.grid.toWorld(a.x + (b.x - a.x) * alpha, a.y + (b.y - a.y) * alpha);
+    this.root.position.x = p.x;
+    this.root.position.z = p.z;
+    this.yaw += angleDelta(this.yaw, YAW[e.facing]) * Math.min(1, 12 * dt);
+    this.root.rotation.y = this.yaw;
+
+    // Hop while moving, idle wobble in the nest.
+    const hop = e.moving ? Math.abs(Math.sin(this.time * 9)) * 0.18 : Math.abs(Math.sin(this.time * 3)) * 0.05;
+    this.body.position.y = 0.33 + hop;
+    const squash = e.moving ? 1 - Math.abs(Math.cos(this.time * 9)) * 0.08 : 1;
+    this.body.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+  }
+}
