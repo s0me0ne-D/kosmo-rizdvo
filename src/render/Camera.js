@@ -1,0 +1,83 @@
+import * as THREE from 'three';
+
+// Isometric-style view: 45° around the vertical axis, ~45° down from horizontal.
+const AZIMUTH = Math.PI / 4;
+const ELEVATION = Math.PI / 4;
+export const CAMERA_DISTANCE = 30;
+// Empty margin around the board, as a fraction of the visible size.
+const PADDING = 1.12;
+// Height above the ground that must stay in frame (trees, characters).
+const CONTENT_HEIGHT = 2;
+
+/**
+ * Orthographic camera at an isometric angle that always fits the whole board,
+ * both on landscape and portrait screens.
+ */
+export class Camera {
+  constructor() {
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    this.target = new THREE.Vector3(0, 0, 0);
+    this.dir = new THREE.Vector3(
+      Math.cos(ELEVATION) * Math.sin(AZIMUTH),
+      Math.sin(ELEVATION),
+      Math.cos(ELEVATION) * Math.cos(AZIMUTH),
+    );
+    this.board = { width: 11, height: 11 };
+    this.aspect = window.innerWidth / window.innerHeight;
+    this.#place();
+  }
+
+  #place() {
+    this.camera.position.copy(this.target).addScaledVector(this.dir, CAMERA_DISTANCE);
+    this.camera.lookAt(this.target);
+    this.camera.updateMatrixWorld();
+  }
+
+  /** Fits a board of `width` × `height` world units centred on the origin. */
+  fitToBoard(width, height) {
+    this.board = { width, height };
+    this.#place();
+
+    // Project the board's bounding box into camera space and measure it.
+    const inv = this.camera.matrixWorldInverse;
+    const v = new THREE.Vector3();
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const x of [-width / 2, width / 2]) {
+      for (const z of [-height / 2, height / 2]) {
+        for (const y of [-0.5, CONTENT_HEIGHT]) {
+          v.set(x, y, z).applyMatrix4(inv);
+          minX = Math.min(minX, v.x);
+          maxX = Math.max(maxX, v.x);
+          minY = Math.min(minY, v.y);
+          maxY = Math.max(maxY, v.y);
+        }
+      }
+    }
+
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    let halfW = ((maxX - minX) / 2) * PADDING;
+    let halfH = ((maxY - minY) / 2) * PADDING;
+    // Grow whichever side is too short for the screen's aspect ratio.
+    if (halfW / halfH < this.aspect) halfW = halfH * this.aspect;
+    else halfH = halfW / this.aspect;
+
+    const c = this.camera;
+    c.left = cx - halfW;
+    c.right = cx + halfW;
+    c.top = cy + halfH;
+    c.bottom = cy - halfH;
+    c.updateProjectionMatrix();
+  }
+
+  /** Half of the visible diagonal in world units (used to size the sky). */
+  get viewRadius() {
+    const c = this.camera;
+    return Math.hypot(c.right - c.left, c.top - c.bottom) / 2;
+  }
+
+  resize(width, height) {
+    this.aspect = width / height;
+    this.fitToBoard(this.board.width, this.board.height);
+  }
+}
