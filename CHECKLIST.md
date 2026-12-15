@@ -18,7 +18,12 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - `src/render/Snow.js`: ~2500 falling flakes on `THREE.Points`, respawn at the top; volume scales with the view.
   - `src/render/Sky.js`: starry sky (points on a large sphere, only behind the board).
   - Temporary white 11×11 snow slab as the ground; `main.js` uses these modules instead of the cube.
-- [ ] Step 3. Grid and text-based map
+- [x] **Step 3. Grid and text-based map** (2026-12-15, PR #4)
+  - `src/world/levels/level1.txt`: 11×11 maze (`#` wall, `.` candy, `o` bauble, `T` tree, `N` nest, `P` player start); no dead ends, every open cell reachable.
+  - `src/world/Grid.js` (no three.js): parsing, `isWalkable`, `neighbors`, `find`/`findAll`, `toWorld`.
+  - `src/world/LevelBuilder.js`: ground slab sized to the map, walls as one `InstancedMesh`, cone tree, half-dome nest; shadows.
+  - `src/config.js`: cell size, tile symbols, colours and balance placeholders for later steps.
+  - Camera and shadow area fit the map size; level loaded with Vite `?raw`.
 - [ ] Step 4. Game loop and game states
 
 ## Stage B. Player and collectibles
