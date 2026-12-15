@@ -24,7 +24,13 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - `src/world/LevelBuilder.js`: ground slab sized to the map, walls as one `InstancedMesh`, cone tree, half-dome nest; shadows.
   - `src/config.js`: cell size, tile symbols, colours and balance placeholders for later steps.
   - Camera and shadow area fit the map size; level loaded with Vite `?raw`.
-- [ ] Step 4. Game loop and game states
+- [x] **Step 4. Game loop and game states** (2026-12-15, PR #5)
+  - `src/core/Loop.js`: fixed 60 Hz logic step (accumulator), render every frame with interpolation alpha; long frames clamped.
+  - `src/core/EventBus.js`: `on` / `off` / `emit` (+ shared `bus`).
+  - `src/core/StateMachine.js`, `src/core/Game.js`: states `menu`, `playing`, `paused`, `roundWin`, `gameOver`; menu shows "Натисни будь-яку клавішу", map appears in `playing`.
+  - Pause on Esc/P (or click), auto-pause on tab switch (`visibilitychange`).
+  - FPS counter in the corner in dev builds only (`import.meta.env.DEV`); `src/ui/Overlay.js`, `ui.css`.
+  - Security hardening (repo is public): `.env*` and keys git-ignored, least-privilege deploy workflow, README security section.
 
 ## Stage B. Player and collectibles
 

@@ -1,8 +1,14 @@
 node_modules/
 dist/
-.env.local
-.env.*.local
 *.log
 .DS_Store
 .vscode/
 .idea/
+
+# Secrets: never commit these (the repository is public).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+supabase/.temp/

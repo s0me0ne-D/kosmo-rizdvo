@@ -40,4 +40,14 @@ src/
   net/       leaderboard
 ```
 
+## Security
+
+This repository is public.
+
+- Never commit secrets: `.env*` files are git-ignored (only `.env.example` with empty values is tracked).
+- The Supabase **anon/publishable** key is the only key the game uses; it is passed at build time from GitHub Actions variables. The `service_role` key is never used in this project.
+- The leaderboard database relies on Row Level Security: the public can only read, and writes go through one validated RPC function.
+- Player names are validated and filtered before they are sent.
+- The deploy workflow uses least-privilege permissions per job.
+
 Step progress: [CHECKLIST.md](CHECKLIST.md). Assets and licenses: [CREDITS.md](CREDITS.md).

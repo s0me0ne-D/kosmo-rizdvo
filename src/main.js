@@ -1,42 +1,11 @@
-import * as THREE from 'three';
-import { Renderer } from './render/Renderer.js';
-import { Camera } from './render/Camera.js';
-import { Snow } from './render/Snow.js';
-import { Sky } from './render/Sky.js';
-import { Grid } from './world/Grid.js';
-import { buildLevel } from './world/LevelBuilder.js';
-import level1 from './world/levels/level1.txt?raw';
+import './ui/ui.css';
+import { Game } from './core/Game.js';
 
-const canvas = document.getElementById('game');
-const renderer = new Renderer(canvas);
-const camera = new Camera();
-const { scene } = renderer;
-
-const sky = new Sky(scene, camera.dir);
-const snow = new Snow(scene);
-
-const grid = new Grid(level1);
-scene.add(buildLevel(grid));
-renderer.fitShadow(Math.max(grid.worldWidth, grid.worldDepth));
-camera.fitToBoard(grid.worldWidth, grid.worldDepth);
-
-function onResize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  renderer.resize(w, h);
-  camera.resize(w, h);
-  sky.fit(camera.viewRadius, renderer.pixelRatio);
-  snow.fit(camera.viewRadius, renderer.pixelRatio);
-}
-window.addEventListener('resize', onResize);
-onResize();
-
-const timer = new THREE.Timer();
-timer.connect(document);
-renderer.renderer.setAnimationLoop((time) => {
-  timer.update(time);
-  const dt = Math.min(timer.getDelta(), 0.1);
-  snow.update(dt);
-  sky.update(dt);
-  renderer.render(camera.camera);
+const game = new Game({
+  canvas: document.getElementById('game'),
+  ui: document.getElementById('ui'),
 });
+game.start();
+
+// Handy for debugging in the browser console during development.
+if (import.meta.env.DEV) window.game = game;
