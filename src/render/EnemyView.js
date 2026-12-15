@@ -3,7 +3,9 @@ import { CONFIG } from '../config.js';
 
 const { colors } = CONFIG;
 const YAW = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 };
-const NEST_SCALE = 0.65;
+// Koliuchky are drawn smaller than a cell so the maze reads clearly (Denis, 2026-12-15).
+const MODEL_SCALE = 0.72;
+const NEST_SCALE = 0.65; // relative to MODEL_SCALE
 export const SCARF = { chaser: colors.scarfChaser, ambusher: colors.scarfAmbusher, wanderer: colors.scarfWanderer };
 
 function angleDelta(a, b) {
@@ -92,7 +94,7 @@ export class EnemyView {
     const s = this.grid.cellSize;
     this.root.position.x = p.x + (inNest ? this.nestOffset.x * s : 0);
     this.root.position.z = p.z + (inNest ? this.nestOffset.z * s : 0);
-    this.root.scale.setScalar(inNest ? NEST_SCALE : 1);
+    this.root.scale.setScalar(MODEL_SCALE * (inNest ? NEST_SCALE : 1));
     this.yaw += angleDelta(this.yaw, YAW[e.facing]) * Math.min(1, 12 * dt);
     this.root.rotation.y = this.yaw;
 

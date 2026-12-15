@@ -58,24 +58,26 @@ export const CONFIG = {
   },
   enemies: {
     // Cells per second. The player steps one cell per key press (6 cells/s while
-    // a key is held), so enemies are clearly slower than a running player but
-    // still catch a hesitant one.
-    speed: 3.4,
-    hitDistance: 0.5, // cells between centres that count as a touch
-    firstExitDelay: 2, // seconds in the nest at the start of a round / after a hit
-    releaseInterval: 3, // seconds between nest exits
+    // a key is held). Round 1 is gentle; every round adds speedPerRound up to
+    // maxSpeed, so the game gets harder gradually (Denis: round 1 was too hard).
+    speed: 2.6,
+    speedPerRound: 0.2,
+    maxSpeed: 3.8,
+    hitDistance: 0.45, // cells between centres that count as a touch (models are smaller now)
+    firstExitDelay: 3, // seconds in the nest at the start of a round / after a hit
+    releaseInterval: 5, // seconds between nest exits
     scatterTime: 7, // seconds each enemy heads to its own corner
     chaseTime: 20, // seconds of chasing between scatters
     ambushAhead: 4, // the ambusher aims this many cells ahead of the player
     wandererChaseRange: 5, // the wanderer only chases when this close (maze steps)
     // Enemies per round: index = round - 1, the last value repeats.
-    countByRound: [3, 3, 4],
+    countByRound: [2, 3, 3, 4],
   },
   boss: {
     health: 3, // hits to defeat Svarliuk in cycle 1
     healthPerCycle: 1, // +1 health every later cycle (cycles: step 21)
     maxHealth: 6,
-    speedFactor: 0.7, // × CONFIG.enemies.speed
+    speedFactor: 0.7, // × the round's Koliuchka speed
     hitDistance: 0.65, // he is bigger than a Koliuchka
     spawnRound: 2, // first round with the boss
     spawnDelay: 20, // seconds into the round before he jumps out of the nest

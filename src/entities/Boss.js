@@ -27,12 +27,12 @@ export function bossHealth(cycle = 1) {
  */
 export class Boss extends Enemy {
   /**
-   * @param opts { bus, treeCells [{x,y}], edgeCells [{x,y}], health, delay }
+   * @param opts { bus, treeCells [{x,y}], edgeCells [{x,y}], health, speed, delay }
    */
   constructor(grid, nest, opts = {}) {
     super(grid, nest, {
       type: 'boss',
-      speed: CONFIG.enemies.speed * CONFIG.boss.speedFactor,
+      speed: opts.speed ?? CONFIG.enemies.speed * CONFIG.boss.speedFactor,
       delay: opts.delay ?? CONFIG.boss.spawnDelay,
     });
     this.bus = opts.bus;
