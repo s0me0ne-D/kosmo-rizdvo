@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { ITEM } from '../systems/Collectibles.js';
 
 const BAUBLE_COLORS = [0xe8384f, 0xffc94a, 0x4fc3f7, 0xf06292, 0x9b6bff, 0x7ee081];
+
+/** Stable colour for the bauble on cell (x, y); the tree uses the same one. */
+export function baubleColor(x, y) {
+  return BAUBLE_COLORS[(x * 7 + y * 3) % BAUBLE_COLORS.length];
+}
 const CANDY_Y = 0.12; // the cane stands on the snow
 const BAUBLE_Y = 0.35;
 
@@ -94,7 +99,7 @@ export class CollectiblesView {
       Math.max(baubles.length, 1),
     );
     baubles.forEach((b, i) => {
-      this.baubleMesh.setColorAt(i, new THREE.Color(BAUBLE_COLORS[(b.x * 7 + b.y * 3) % BAUBLE_COLORS.length]));
+      this.baubleMesh.setColorAt(i, new THREE.Color(baubleColor(b.x, b.y)));
     });
     this.candyMesh.count = candies.length;
     this.baubleMesh.count = baubles.length;

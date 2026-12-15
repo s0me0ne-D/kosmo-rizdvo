@@ -49,7 +49,11 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - `src/systems/Score.js`: combo for pickups within 1 s: ×2, ×3, ×4 (`config.js`), `score` / `comboEnd` events.
   - `src/render/CollectiblesView.js`: striped red-white candy canes (PR #9, were rings) and coloured baubles (InstancedMesh), slowly spinning and bobbing.
   - `src/ui/Hud.js` + `hud.css`: "Життя / Раунд / Очки" pills, combo label, floating "+N" above the rocket; Rubik font with Cyrillic.
-- [ ] Step 7. Christmas tree, round win and lives
+- [x] **Step 7. Christmas tree, round win and lives** (2026-12-15, PR #10)
+  - `src/render/TreeView.js`: each collected bauble flies to the tree in an arc and hangs there; tree, star and a warm light glow brighter with progress.
+  - All baubles collected → `roundWin` screen "Раунд пройдено!" → after 3 s the next round (same map for now); score and lives carry over.
+  - Lives: 3 at start, +1 every 10 000 points (max 5); `loseLife()` returns the rocket to the start with 2 s of blinking invulnerability (DEV key K for testing).
+  - The game ends ONLY at 0 lives: game over screen with score, round, personal best and "Ще раз"; best score in localStorage (`src/core/Storage.js`, safe if storage is unavailable).
 
 ## Stage C. Enemies and boss
 

@@ -113,6 +113,9 @@ export class PlayerView {
 
     // Gentle hover bob; flame flickers and grows while moving.
     this.root.position.y = HOVER + Math.sin(this.time * 3) * 0.05;
+    // Blink while invulnerable after losing a life.
+    this.body.visible = player.invulnerable > 0 ? Math.floor(this.time * 10) % 2 === 0 : true;
+
     const thrust = player.moving ? 1 : 0.45;
     this.flame.scale.set(1, thrust * (0.85 + Math.random() * 0.3), 1);
   }
