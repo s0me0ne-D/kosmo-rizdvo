@@ -1,0 +1,43 @@
+# Kosmo-Rizdvo (Космо-Різдво)
+
+An isometric browser game for a Christmas hackathon: an astronaut on a rocket collects candies and
+baubles, returns ornaments to the Christmas tree, and escapes the boss Svarliuk and his Koliuchky minions.
+The game is endless: it ends only when you run out of lives.
+
+Stack: Vite + vanilla JS + three.js.
+
+## Run locally
+
+Requires Node.js 20.19+ or 22.12+.
+
+```bash
+npm install
+npm run dev      # dev server, open the link printed in the terminal
+npm run build    # production build into dist/
+npm run preview  # preview the production build
+```
+
+## Deploy
+
+Every push to `main` builds the game and publishes it to GitHub Pages
+(`.github/workflows/deploy.yml`). One-time setup:
+**Settings → Pages → Source: GitHub Actions**.
+
+The game will be available at: https://s0me0ne-d.github.io/kosmo-rizdvo/
+
+## Structure
+
+```
+src/
+  core/      game loop, states, EventBus
+  world/     grid, levels, map building
+  entities/  player, enemies, boss, projectiles
+  systems/   AI, collisions, score, power-ups
+  render/    renderer, camera, effects
+  input/     keyboard, touch
+  audio/     sound and music
+  ui/        HUD, menus
+  net/       leaderboard
+```
+
+Step progress: [CHECKLIST.md](CHECKLIST.md). Assets and licenses: [CREDITS.md](CREDITS.md).
