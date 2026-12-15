@@ -36,9 +36,15 @@ export class TreeView {
     }
 
     this.geo = new THREE.SphereGeometry(ORNAMENT_R, 12, 8);
-    this.unsub = bus.on('collect', (item) => {
-      if (item.type === ITEM.BAUBLE) this.launch(item);
-    });
+    const subs = [
+      bus.on('collect', (item) => {
+        if (item.type === ITEM.BAUBLE) this.launch(item);
+      }),
+      // Svarliuk takes a bauble off the tree, or drops it back after a hit.
+      bus.on('bossSteal', (item) => this.remove(item)),
+      bus.on('bossReturn', ({ item, x, y }) => this.launch(item, { x, y })),
+    ];
+    this.unsub = () => subs.forEach((off) => off());
     this.time = 0;
   }
 
@@ -67,20 +73,46 @@ export class TreeView {
     return new THREE.Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
   }
 
-  launch(item) {
+  /** Lowest slot not used by a hanging or flying ornament. */
+  #freeSlot() {
+    const used = new Set([...this.ornaments.children, ...this.flights.map((f) => f.mesh)].map((m) => m.userData.slot));
+    let i = 0;
+    while (used.has(i)) i++;
+    return i;
+  }
+
+  /** Fly a bauble to the tree from its cell (or from `fromCell`). */
+  launch(item, fromCell = item) {
     if (!this.tree) return;
-    const from = this.grid.toWorld(item.x, item.y);
-    const color = baubleColor(item.x, item.y);
+    const from = this.grid.toWorld(fromCell.x, fromCell.y);
+    const color = baubleColor(item.home.x, item.home.y);
     const mesh = new THREE.Mesh(
       this.geo,
       new THREE.MeshStandardMaterial({ color, roughness: 0.2, emissive: color, emissiveIntensity: 0.4 }),
     );
     mesh.scale.setScalar(2.5);
-    const slot = this.#slot(this.delivered + this.flights.length);
+    const slotIndex = this.#freeSlot();
+    mesh.userData = { slot: slotIndex, item: item.index };
+    const slot = this.#slot(slotIndex);
     const to = slot.clone().add(this.tree.position);
     mesh.position.set(from.x, 0.35, from.z);
     this.scene.add(mesh);
     this.flights.push({ mesh, from: mesh.position.clone(), to, slot, t: 0 });
+  }
+
+  /** Take the ornament of `item` off the tree (stolen by the boss). */
+  remove(item) {
+    const flight = this.flights.findIndex((f) => f.mesh.userData.item === item.index);
+    if (flight >= 0) {
+      this.scene.remove(this.flights[flight].mesh);
+      this.flights.splice(flight, 1);
+      return;
+    }
+    const mesh = this.ornaments.children.find((m) => m.userData.item === item.index);
+    if (!mesh) return;
+    this.ornaments.remove(mesh);
+    this.delivered--;
+    this.#applyGlow();
   }
 
   #land(f) {

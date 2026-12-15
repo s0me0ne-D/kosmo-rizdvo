@@ -69,7 +69,12 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - Nest: Koliuchky leave one by one every 3 s; count per round from `CONFIG.enemies.countByRound` (3, 3, then 4).
   - DEV key G: coloured rings on each enemy's target cell (`src/render/DebugTargets.js`).
   - Fix (PR #13): Koliuchky never overlap. A cell an enemy stands on or moves into is taken; others pick another way (a 180° turn is allowed if it is the only free one) or wait. They leave the nest only when its cell is free, and waiting ones sit side by side in the nest.
-- [ ] Step 10. Boss Svarliuk
+- [x] **Step 10. Boss Svarliuk** (2026-12-15, PR #14)
+  - `src/entities/Boss.js` (extends Enemy): health 3 (+1 per cycle, max 6), 70% speed, a 2 s dash at ×1.5 every 15 s. Takes part in the no-overlap rule.
+  - Theft loop: walks to the tree, takes one bauble (tree progress drops), carries it in his sack to a free edge cell far from the tree and drops it there, hunts the player for 8 s, then steals again. A hit stuns him for 1.5 s and sends a carried bauble back to the tree. The round is won only when no bauble is in his sack.
+  - Appears from round 2, 20 s into the round: jumps out of the nest, the camera zooms in briefly, banner "Сварлюк йде по свято!". Catching the player sends him back to the nest for 3 s.
+  - Placeholder look (`src/render/BossView.js`): big lime fur ball, two amber eyes with sly brows, a grin, red-green striped scarf, sack (shows the stolen bauble), health bar above the head, stun stars. No Santa hat.
+  - Defeat = +1000 points. DEV key B deals one hit until rockets exist (step 12).
 
 ## Stage D. Power-ups and rockets
 

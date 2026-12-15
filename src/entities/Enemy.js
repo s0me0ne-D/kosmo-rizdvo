@@ -62,8 +62,21 @@ export class Enemy {
     return (x, y) => others.some((e) => e.occupies(x, y));
   }
 
+  /** Target cell for the AI; subclasses (the boss) override it. */
+  pickTarget(ctx) {
+    return targetFor(this, ctx);
+  }
+
+  /** Called whenever the enemy arrives at a cell centre (before re-planning). */
+  onCell(_ctx) {}
+
+  /** Can it hurt the player right now? */
+  get harmless() {
+    return this.inNest;
+  }
+
   #plan(ctx, currentDir) {
-    this.target = targetFor(this, ctx);
+    this.target = this.pickTarget(ctx);
     return chooseDirection(this.grid, this.x, this.y, currentDir, this.target, Math.random, this.#blockedBy(ctx));
   }
 
@@ -77,6 +90,7 @@ export class Enemy {
       return;
     }
     if (!this.dir) {
+      this.onCell(ctx);
       this.dir = this.#plan(ctx, null);
       if (!this.dir) return;
       this.facing = this.dir;
@@ -87,6 +101,7 @@ export class Enemy {
       this.x += v.x;
       this.y += v.y;
       this.progress -= 1;
+      this.onCell(ctx);
       // Re-plan at every cell, so the path follows the player.
       const next = this.#plan(ctx, this.dir);
       if (!next) {

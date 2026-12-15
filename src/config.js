@@ -54,7 +54,7 @@ export const CONFIG = {
     comboWindow: 1, // seconds between pickups to keep the combo
     comboMax: 4, // x2, x3, x4
     star: 50, // later: step 11
-    boss: 1000, // later: step 10
+    boss: 1000, // for defeating Svarliuk
   },
   enemies: {
     // Cells per second. The player steps one cell per key press (6 cells/s while
@@ -72,9 +72,18 @@ export const CONFIG = {
     countByRound: [3, 3, 4],
   },
   boss: {
-    health: 3, // later: step 10
-    speedFactor: 0.7,
-    spawnRound: 2,
-    spawnDelay: 20, // seconds into the round
+    health: 3, // hits to defeat Svarliuk in cycle 1
+    healthPerCycle: 1, // +1 health every later cycle (cycles: step 21)
+    maxHealth: 6,
+    speedFactor: 0.7, // × CONFIG.enemies.speed
+    hitDistance: 0.65, // he is bigger than a Koliuchka
+    spawnRound: 2, // first round with the boss
+    spawnDelay: 20, // seconds into the round before he jumps out of the nest
+    dashEvery: 15, // seconds between dashes
+    dashTime: 2,
+    dashFactor: 1.5, // speed multiplier while dashing
+    stealCooldown: 8, // seconds chasing the player between two thefts
+    stunTime: 1.5, // seconds he stands still after a hit (harmless meanwhile)
+    returnDelay: 3, // seconds in the nest after he catches the player
   },
 };

@@ -22,7 +22,10 @@ export class Hud {
     this.combo = document.createElement('div');
     this.combo.className = 'hud-combo';
 
-    this.el.append(bar, this.combo);
+    this.bannerEl = document.createElement('div');
+    this.bannerEl.className = 'hud-banner';
+
+    this.el.append(bar, this.combo, this.bannerEl);
     root.append(this.el);
 
     bus.on('score', (e) => this.onScore(e));
@@ -66,6 +69,19 @@ export class Hud {
       this.combo.classList.add('on');
     }
     this.floatText(`+${points}`, combo > 1);
+  }
+
+  /** Big announcement in the middle of the screen for a few seconds. */
+  banner(text, seconds = 2.5) {
+    this.bannerEl.textContent = text;
+    this.bannerEl.classList.add('on');
+    clearTimeout(this.bannerTimer);
+    this.bannerTimer = setTimeout(() => this.bannerEl.classList.remove('on'), seconds * 1000);
+  }
+
+  hideBanner() {
+    clearTimeout(this.bannerTimer);
+    this.bannerEl.classList.remove('on');
   }
 
   floatText(text, isCombo = false) {

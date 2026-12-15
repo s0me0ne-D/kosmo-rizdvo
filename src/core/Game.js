@@ -17,6 +17,8 @@ import { CollectiblesView } from '../render/CollectiblesView.js';
 import { TreeView } from '../render/TreeView.js';
 import { EnemyView } from '../render/EnemyView.js';
 import { Enemy } from '../entities/Enemy.js';
+import { Boss, bossHealth } from '../entities/Boss.js';
+import { BossView } from '../render/BossView.js';
 import { checkPlayerHit } from '../systems/Collisions.js';
 import { EnemyPhases, SPAWN_ORDER, cornerCells } from '../systems/AI.js';
 import { DebugTargets } from '../render/DebugTargets.js';
@@ -105,7 +107,11 @@ export class Game {
     this.nestCell = this.grid.find(CONFIG.tiles.NEST) ?? this.startCell;
     this.corners = cornerCells(this.grid);
     this.phases ??= new EnemyPhases(bus);
+    const tree = this.grid.find(CONFIG.tiles.TREE);
+    this.treeCells = tree ? this.grid.neighbors(tree.x, tree.y) : [];
+    this.edgeCells = this.#edgeCells();
     this.#spawnEnemies(1);
+    this.#spawnBoss(1);
     this.debugTargets?.dispose();
     this.debugTargets = import.meta.env.DEV ? new DebugTargets(this.renderer.scene, this.grid) : null;
 
@@ -119,6 +125,7 @@ export class Game {
     this.playerView.visible = v;
     this.itemsView.visible = v;
     for (const ev of this.enemyViews) ev.visible = v;
+    if (this.bossView) this.bossView.visible = v;
     this.hud.visible = v;
   }
 
@@ -140,8 +147,10 @@ export class Game {
     this.itemsView.build();
     this.treeView.reset(this.items.count(ITEM.BAUBLE));
     this.#spawnEnemies(this.roundNumber);
+    this.#spawnBoss(this.roundNumber);
     this.phases.reset();
     this.hud.setRound(this.roundNumber);
+    this.hud.hideBanner();
   }
 
   /** Create the round's Koliuchky: types in SPAWN_ORDER, leaving the nest one by one. */
@@ -159,6 +168,43 @@ export class Game {
     });
     this.enemyViews = this.enemies.map((e) => new EnemyView(this.renderer.scene, this.grid, e));
     if (this.level) for (const ev of this.enemyViews) ev.visible = this.level.visible;
+  }
+
+  /** Walkable cells on the outer ring of the maze, where Svarliuk drops stolen baubles. */
+  #edgeCells() {
+    const g = this.grid;
+    const cells = [];
+    for (let y = 0; y < g.height; y++) {
+      for (let x = 0; x < g.width; x++) {
+        const edge = x === 1 || y === 1 || x === g.width - 2 || y === g.height - 2;
+        const special = (x === this.nestCell.x && y === this.nestCell.y) || (x === this.startCell.x && y === this.startCell.y);
+        if (edge && !special && g.isWalkable(x, y)) cells.push({ x, y });
+      }
+    }
+    return cells;
+  }
+
+  /** From CONFIG.boss.spawnRound on, Svarliuk waits in the nest and jumps out after spawnDelay. */
+  #spawnBoss(round) {
+    this.bossView?.dispose();
+    this.boss = null;
+    this.bossView = null;
+    if (round < CONFIG.boss.spawnRound) return;
+    const cycle = Math.floor((round - 1) / 5) + 1; // 5 maps per cycle (step 21)
+    this.boss = new Boss(this.grid, this.nestCell, {
+      bus,
+      treeCells: this.treeCells,
+      edgeCells: this.edgeCells,
+      health: bossHealth(cycle),
+      delay: CONFIG.boss.spawnDelay,
+    });
+    this.bossView = new BossView(this.renderer.scene, this.grid, this.boss, this.camera.camera);
+    this.bossView.visible = this.level.visible;
+  }
+
+  /** Everything that moves on the grid and must not overlap: Koliuchky and the boss. */
+  get actors() {
+    return this.boss && !this.boss.defeated ? [...this.enemies, this.boss] : this.enemies;
   }
 
   #resetEnemies() {
@@ -196,6 +242,11 @@ export class Game {
     this.player.invulnerable = CONFIG.player.invulnerableTime;
     this.playerView.snap(this.player);
     this.#resetEnemies(); // Koliuchky go back to the nest
+    // Svarliuk too (once he is out); a bauble in his sack returns to the tree.
+    if (this.boss?.announced && !this.boss.defeated) {
+      this.boss.reset(CONFIG.boss.returnDelay);
+      this.bossView.snap();
+    }
   }
 
   /** Screen position (px) slightly above the rocket, for floating labels. */
@@ -220,6 +271,7 @@ export class Game {
         ev.nestOffset = slot < 0 ? null : nestSlotOffset(slot, waiting.length);
         ev.render(alpha, frameDt);
       });
+      this.bossView?.render(alpha, frameDt);
       this.debugTargets?.render(this.enemies);
     };
 
@@ -245,13 +297,15 @@ export class Game {
           this.score.update(dt);
           this.items.collectAt(this.player.x, this.player.y);
           this.phases.update(dt);
-          const ctx = { grid: this.grid, player: this.player, phase: this.phases.phase, enemies: this.enemies };
-          for (const e of this.enemies) e.update(dt, ctx);
-          if (checkPlayerHit(this.player, this.enemies, bus)) {
+          const actors = this.actors;
+          const ctx = { grid: this.grid, player: this.player, phase: this.phases.phase, enemies: actors, items: this.items };
+          for (const e of actors) e.update(dt, ctx);
+          if (checkPlayerHit(this.player, actors, bus)) {
             this.loseLife();
             return;
           }
-          if (this.items.count(ITEM.BAUBLE) === 0) this.fsm.set(STATES.ROUND_WIN);
+          // The round is won when every bauble is on the tree (none left in Svarliuk's sack).
+          if (this.items.count(ITEM.BAUBLE) === 0 && !this.boss?.carrying) this.fsm.set(STATES.ROUND_WIN);
         },
         render: renderWorld,
       })
@@ -315,6 +369,8 @@ export class Game {
       if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause();
       // DEV only: show where each Koliuchka is heading.
       if (import.meta.env.DEV && e.code === 'KeyG') this.debugTargets?.toggle();
+      // DEV only until rockets exist (step 12): one hit on Svarliuk.
+      if (import.meta.env.DEV && e.code === 'KeyB' && this.fsm.is(STATES.PLAYING)) this.boss?.hit();
     });
 
     this.overlay.onClick(() => {
@@ -326,6 +382,18 @@ export class Game {
     });
 
     bus.on('score', ({ total }) => this.#checkExtraLife(total));
+
+    // Svarliuk's moments.
+    bus.on('bossSpawn', () => {
+      this.bossView?.spawn();
+      this.camera.pulse();
+      this.hud.banner('Сварлюк йде по свято!', 2.5);
+    });
+    bus.on('bossSteal', () => this.hud.banner('Сварлюк вкрав кульку!', 1.6));
+    bus.on('bossDefeated', () => {
+      this.score.add(CONFIG.score.boss);
+      this.hud.banner('Сварлюка переможено!', 2.5);
+    });
 
     // Leaving the tab pauses the game.
     document.addEventListener('visibilitychange', () => {
@@ -346,6 +414,7 @@ export class Game {
   render(alpha, frameDt) {
     // Ambient effects move even on menu and pause screens.
     this.snow.update(frameDt);
+    this.camera.update(frameDt);
     this.sky.update(frameDt);
     this.fsm.render(alpha, frameDt);
     this.renderer.render(this.camera.camera);
