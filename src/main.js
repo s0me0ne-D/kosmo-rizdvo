@@ -1,42 +1,47 @@
 import * as THREE from 'three';
+import { Renderer } from './render/Renderer.js';
+import { Camera } from './render/Camera.js';
+import { Snow } from './render/Snow.js';
+import { Sky } from './render/Sky.js';
+
+// Temporary board size until levels arrive in step 3.
+const BOARD_SIZE = 11;
 
 const canvas = document.getElementById('game');
+const renderer = new Renderer(canvas);
+const camera = new Camera();
+const { scene } = renderer;
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+const sky = new Sky(scene, camera.dir);
+const snow = new Snow(scene);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0a1030);
-
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(0, 0, 4);
-
-scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-const light = new THREE.DirectionalLight(0xffffff, 2);
-light.position.set(3, 4, 5);
-scene.add(light);
-
-const cube = new THREE.Mesh(
-  new THREE.BoxGeometry(1, 1, 1),
-  new THREE.MeshStandardMaterial({ color: 0xd62839 }),
+// Temporary snowy ground: a thin white slab so its edges read in isometric view.
+const ground = new THREE.Mesh(
+  new THREE.BoxGeometry(BOARD_SIZE, 0.4, BOARD_SIZE),
+  new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.9 }),
 );
-scene.add(cube);
+ground.position.y = -0.2;
+ground.receiveShadow = true;
+scene.add(ground);
 
 function onResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(w, h);
+  renderer.resize(w, h);
+  camera.resize(w, h);
+  sky.fit(camera.viewRadius, renderer.pixelRatio);
+  snow.fit(camera.viewRadius, renderer.pixelRatio);
 }
 window.addEventListener('resize', onResize);
+camera.fitToBoard(BOARD_SIZE, BOARD_SIZE);
+onResize();
 
-const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
-  const dt = clock.getDelta();
-  cube.rotation.x += dt * 0.6;
-  cube.rotation.y += dt * 0.9;
-  renderer.render(scene, camera);
+const timer = new THREE.Timer();
+timer.connect(document);
+renderer.renderer.setAnimationLoop((time) => {
+  timer.update(time);
+  const dt = Math.min(timer.getDelta(), 0.1);
+  snow.update(dt);
+  sky.update(dt);
+  renderer.render(camera.camera);
 });

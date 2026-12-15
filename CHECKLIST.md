@@ -4,7 +4,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 ## Stage A. Foundation
 
-- [x] **Step 1. Repository, Vite and auto-deploy** (2026-12-15)
+- [x] **Step 1. Repository, Vite and auto-deploy** (2026-12-15, PR #1, #2)
   - Vite 8 + three.js 0.187, `base: '/kosmo-rizdvo/'`.
   - `index.html`: fullscreen `<canvas id="game">` with `<div id="ui">` on top, non-scalable viewport.
   - `src/main.js`: dark blue background, rotating red cube, window resize, pixelRatio ≤ 2.
@@ -12,7 +12,12 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - `.github/workflows/deploy.yml` from the Vite template (npm ci → build → upload-pages-artifact → deploy-pages on push to `main`).
   - Fix: deploy split into `build` and `deploy` jobs, pinned to `upload-pages-artifact@v4` + `deploy-pages@v4` (v5 pair failed with "No artifacts named github-pages").
   - `README.md`, `CREDITS.md`, `.gitignore`, this `CHECKLIST.md`.
-- [ ] Step 2. Isometric camera, lighting, snow
+- [x] **Step 2. Isometric camera, lighting, snow** (2026-12-15, PR #3)
+  - `src/render/Renderer.js`: WebGL renderer, scene, shadows (moonlight DirectionalLight + HemisphereLight), fog.
+  - `src/render/Camera.js`: OrthographicCamera at 45°/45°, `fitToBoard(width, height)` fits the board on landscape and portrait screens.
+  - `src/render/Snow.js`: ~2500 falling flakes on `THREE.Points`, respawn at the top; volume scales with the view.
+  - `src/render/Sky.js`: starry sky (points on a large sphere, only behind the board).
+  - Temporary white 11×11 snow slab as the ground; `main.js` uses these modules instead of the cube.
 - [ ] Step 3. Grid and text-based map
 - [ ] Step 4. Game loop and game states
 
