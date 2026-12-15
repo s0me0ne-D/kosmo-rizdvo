@@ -34,7 +34,11 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 ## Stage B. Player and collectibles
 
-- [ ] Step 5. Rocket and keyboard controls
+- [x] **Step 5. Rocket and keyboard controls** (2026-12-15, PR #6)
+  - `src/input/Keyboard.js`, `src/input/Input.js`: WASD/arrows → `up/down/left/right`, Space → `fire`; one command stream for all sources; arrows don't scroll the page.
+  - `src/entities/Player.js` (no three.js): cell-to-cell movement at `CONFIG.player.speed`, buffered turn at the next possible cell, instant U-turn, stops in front of walls; starts on `P`.
+  - `src/render/PlayerView.js`: placeholder rocket (cone + cylinder + fins + flame), turns to the heading, hover bob and banking on turns, interpolated between logic steps.
+  - Walls lowered to 0.6 so the rocket stays visible in corridors.
 - [ ] Step 6. Candies, baubles, score and HUD
 - [ ] Step 7. Christmas tree, round win and lives
 

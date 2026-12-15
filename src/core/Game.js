@@ -4,6 +4,11 @@ import { Snow } from '../render/Snow.js';
 import { Sky } from '../render/Sky.js';
 import { Grid } from '../world/Grid.js';
 import { buildLevel } from '../world/LevelBuilder.js';
+import { PlayerView } from '../render/PlayerView.js';
+import { Player } from '../entities/Player.js';
+import { Input } from '../input/Input.js';
+import { Keyboard } from '../input/Keyboard.js';
+import { CONFIG } from '../config.js';
 import { Overlay } from '../ui/Overlay.js';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { Loop } from './Loop.js';
@@ -34,6 +39,9 @@ export class Game {
     this.overlay = new Overlay(ui);
     this.fps = import.meta.env.DEV ? new FpsCounter(ui) : null;
 
+    this.input = new Input();
+    new Keyboard(this.input);
+
     this.loadLevel(level1);
 
     this.fsm = new StateMachine(bus);
@@ -57,6 +65,17 @@ export class Game {
     this.renderer.scene.add(this.level);
     this.renderer.fitShadow(Math.max(this.grid.worldWidth, this.grid.worldDepth));
     this.camera.fitToBoard(this.grid.worldWidth, this.grid.worldDepth);
+
+    if (this.playerView) this.renderer.scene.remove(this.playerView.root);
+    this.startCell = this.grid.find(CONFIG.tiles.PLAYER) ?? { x: 1, y: 1 };
+    this.player = new Player(this.grid, this.startCell);
+    this.playerView = new PlayerView(this.renderer.scene, this.grid);
+    this.playerView.snap(this.player);
+  }
+
+  set worldVisible(v) {
+    this.level.visible = v;
+    this.playerView.visible = v;
   }
 
   #addStates() {
@@ -64,20 +83,32 @@ export class Game {
     this.fsm
       .add(STATES.MENU, {
         enter: () => {
-          this.level.visible = false;
+          this.worldVisible = false;
           overlay.show('Космо-Різдво', 'Натисни будь-яку клавішу', { blink: true });
         },
       })
       .add(STATES.PLAYING, {
-        enter: () => {
-          this.level.visible = true;
+        enter: (prev) => {
+          this.worldVisible = true;
           overlay.hide();
+          // The key that started or resumed the game must not move the rocket.
+          this.input.clear();
+          if (prev !== STATES.PAUSED) {
+            this.player.reset(this.startCell);
+            this.playerView.snap(this.player);
+          }
         },
-        update: () => {
-          // Game logic will be added here in the next steps.
+        update: (dt) => {
+          const cmd = this.input.consume();
+          this.player.request(cmd.direction);
+          this.player.update(dt);
+        },
+        render: (alpha, frameDt) => {
+          this.playerView.render(this.player, alpha, frameDt);
         },
       })
       .add(STATES.PAUSED, {
+        render: (alpha, frameDt) => this.playerView.render(this.player, alpha, frameDt),
         enter: () => overlay.show('Пауза', 'Натисни Esc або P, щоб продовжити'),
       })
       .add(STATES.ROUND_WIN, {

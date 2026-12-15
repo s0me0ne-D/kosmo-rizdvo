@@ -1,0 +1,119 @@
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+
+const { colors } = CONFIG;
+
+// Yaw (rotation around Y) that points the rocket's nose (+Z of the model) along each direction.
+const YAW = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 };
+
+const HOVER = 0.5; // height above the ground
+const MODEL_SCALE = 1.4; // placeholder is drawn a bit larger than a cell for readability
+const TURN_SPEED = 14; // how fast the model turns to the new heading
+const MAX_BANK = 0.5; // radians of roll while turning
+
+/** Shortest signed angle from a to b. */
+function angleDelta(a, b) {
+  return Math.atan2(Math.sin(b - a), Math.cos(b - a));
+}
+
+/**
+ * Placeholder rocket made of primitives. Reads the Player's state and shows it;
+ * never changes game logic.
+ */
+export class PlayerView {
+  constructor(scene, grid) {
+    this.grid = grid;
+    this.root = new THREE.Group();
+    this.root.name = 'player';
+
+    // Inner group carries the bob/bank so the root only holds the position.
+    this.body = new THREE.Group();
+    this.body.scale.setScalar(MODEL_SCALE);
+    this.root.add(this.body);
+
+    const s = grid.cellSize;
+    const white = new THREE.MeshStandardMaterial({ color: colors.rocketBody, roughness: 0.4, metalness: 0.2 });
+    const red = new THREE.MeshStandardMaterial({ color: colors.rocketAccent, roughness: 0.5 });
+
+    // The rocket lies horizontally, nose towards +Z.
+    const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * s, 0.2 * s, 0.5 * s, 14), white);
+    hull.rotation.x = Math.PI / 2;
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.17 * s, 0.3 * s, 14), red);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.z = 0.4 * s;
+    const window_ = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08 * s, 12, 8),
+      new THREE.MeshStandardMaterial({ color: 0x7fd3ff, emissive: 0x1a5a8a, roughness: 0.1 }),
+    );
+    window_.position.set(0, 0.13 * s, 0.08 * s);
+
+    const finGeo = new THREE.BoxGeometry(0.03 * s, 0.22 * s, 0.18 * s);
+    const fins = [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3].map((a) => {
+      const fin = new THREE.Mesh(finGeo, red);
+      const pivot = new THREE.Group();
+      fin.position.y = 0.2 * s;
+      pivot.add(fin);
+      pivot.rotation.z = a;
+      pivot.position.z = -0.2 * s;
+      return pivot;
+    });
+
+    this.flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.12 * s, 0.35 * s, 10),
+      new THREE.MeshBasicMaterial({ color: colors.rocketFlame, transparent: true, opacity: 0.9 }),
+    );
+    this.flame.rotation.x = -Math.PI / 2;
+    this.flame.position.z = -0.4 * s;
+
+    this.body.add(hull, nose, window_, ...fins, this.flame);
+    this.body.traverse((o) => {
+      if (o.isMesh && o !== this.flame) o.castShadow = true;
+    });
+
+    this.yaw = YAW.up;
+    this.bank = 0;
+    this.time = 0;
+    scene.add(this.root);
+  }
+
+  set visible(v) {
+    this.root.visible = v;
+  }
+
+  /** Snap to the player's state (on spawn) without easing. */
+  snap(player) {
+    const p = this.grid.toWorld(player.x, player.y);
+    this.root.position.set(p.x, HOVER, p.z);
+    this.yaw = YAW[player.facing];
+    this.bank = 0;
+  }
+
+  /**
+   * @param player Player logic object
+   * @param alpha interpolation factor between the last two logic steps
+   * @param dt frame time, seconds
+   */
+  render(player, alpha, dt) {
+    this.time += dt;
+    const a = player.prev;
+    const b = player.pos;
+    const p = this.grid.toWorld(a.x + (b.x - a.x) * alpha, a.y + (b.y - a.y) * alpha);
+    this.root.position.x = p.x;
+    this.root.position.z = p.z;
+
+    // Turn smoothly towards the heading; bank into the turn.
+    const target = YAW[player.facing];
+    const diff = angleDelta(this.yaw, target);
+    const step = diff * Math.min(1, TURN_SPEED * dt);
+    this.yaw += step;
+    const bankTarget = THREE.MathUtils.clamp(-diff * 1.2, -MAX_BANK, MAX_BANK);
+    this.bank += (bankTarget - this.bank) * Math.min(1, 10 * dt);
+    this.root.rotation.y = this.yaw;
+    this.body.rotation.z = this.bank;
+
+    // Gentle hover bob; flame flickers and grows while moving.
+    this.root.position.y = HOVER + Math.sin(this.time * 3) * 0.05;
+    const thrust = player.moving ? 1 : 0.45;
+    this.flame.scale.set(1, thrust * (0.85 + Math.random() * 0.3), 1);
+  }
+}
