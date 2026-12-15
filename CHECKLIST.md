@@ -10,6 +10,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - `src/main.js`: dark blue background, rotating red cube, window resize, pixelRatio ≤ 2.
   - Folders `src/core, world, entities, systems, render, input, audio, ui, net` (with `.gitkeep`).
   - `.github/workflows/deploy.yml` from the Vite template (npm ci → build → upload-pages-artifact → deploy-pages on push to `main`).
+  - Fix: deploy split into `build` and `deploy` jobs, pinned to `upload-pages-artifact@v4` + `deploy-pages@v4` (v5 pair failed with "No artifacts named github-pages").
   - `README.md`, `CREDITS.md`, `.gitignore`, this `CHECKLIST.md`.
 - [ ] Step 2. Isometric camera, lighting, snow
 - [ ] Step 3. Grid and text-based map
