@@ -10,6 +10,11 @@ import { Input } from '../input/Input.js';
 import { Keyboard } from '../input/Keyboard.js';
 import { CONFIG } from '../config.js';
 import { Overlay } from '../ui/Overlay.js';
+import { Hud } from '../ui/Hud.js';
+import { Collectibles } from '../systems/Collectibles.js';
+import { Score } from '../systems/Score.js';
+import { CollectiblesView } from '../render/CollectiblesView.js';
+import * as THREE from 'three';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { Loop } from './Loop.js';
 import { StateMachine } from './StateMachine.js';
@@ -41,6 +46,10 @@ export class Game {
 
     this.input = new Input();
     new Keyboard(this.input);
+    this.score = new Score(bus);
+    this.hud = new Hud(ui, bus, () => this.rocketScreenPos());
+    this.lives = CONFIG.player.startLives;
+    this.roundNumber = 1;
 
     this.loadLevel(level1);
 
@@ -71,11 +80,39 @@ export class Game {
     this.player = new Player(this.grid, this.startCell);
     this.playerView = new PlayerView(this.renderer.scene, this.grid);
     this.playerView.snap(this.player);
+
+    this.items = new Collectibles(this.grid, bus);
+    if (this.itemsView) this.renderer.scene.remove(this.itemsView.group);
+    this.itemsView = new CollectiblesView(this.renderer.scene, this.grid, this.items);
   }
 
   set worldVisible(v) {
     this.level.visible = v;
     this.playerView.visible = v;
+    this.itemsView.visible = v;
+    this.hud.visible = v;
+  }
+
+  /** Start a fresh game: full map, score 0, starting lives. */
+  newGame() {
+    this.player.reset(this.startCell);
+    this.playerView.snap(this.player);
+    this.items.reset();
+    this.itemsView.build();
+    this.score.reset();
+    this.lives = CONFIG.player.startLives;
+    this.roundNumber = 1;
+    this.hud.setLives(this.lives);
+    this.hud.setRound(this.roundNumber);
+  }
+
+  /** Screen position (px) slightly above the rocket, for floating labels. */
+  rocketScreenPos() {
+    const v = new THREE.Vector3();
+    this.playerView.root.getWorldPosition(v);
+    v.y += 0.6;
+    v.project(this.camera.camera);
+    return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
   }
 
   #addStates() {
@@ -93,18 +130,18 @@ export class Game {
           overlay.hide();
           // The key that started or resumed the game must not move the rocket.
           this.input.clear();
-          if (prev !== STATES.PAUSED) {
-            this.player.reset(this.startCell);
-            this.playerView.snap(this.player);
-          }
+          if (prev !== STATES.PAUSED) this.newGame();
         },
         update: (dt) => {
           const cmd = this.input.consume();
           this.player.request(cmd.direction);
           this.player.update(dt, this.input.held);
+          this.score.update(dt);
+          this.items.collectAt(this.player.x, this.player.y);
         },
         render: (alpha, frameDt) => {
           this.playerView.render(this.player, alpha, frameDt);
+          this.itemsView.render(frameDt);
         },
       })
       .add(STATES.PAUSED, {

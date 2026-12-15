@@ -32,6 +32,10 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - FPS counter in the corner in dev builds only (`import.meta.env.DEV`); `src/ui/Overlay.js`, `ui.css`.
   - Security hardening (repo is public): `.env*` and keys git-ignored, least-privilege deploy workflow, README security section.
 
+## Pending tweaks
+
+- [ ] Camera: show the field with a side (not a corner) facing the player and make it fill more of the screen (Denis, 2026-12-15).
+
 ## Stage B. Player and collectibles
 
 - [x] **Step 5. Rocket and keyboard controls** (2026-12-15, PR #6)
@@ -40,7 +44,11 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - `src/render/PlayerView.js`: placeholder rocket (cone + cylinder + fins + flame), turns to the heading, hover bob and banking on turns, interpolated between logic steps.
   - Walls lowered to 0.6 so the rocket stays visible in corridors.
   - Change (PR #7, requested): step movement: one key press = one cell (smooth 6 cells/s glide); one press during a glide is queued; pressing into a wall only turns the rocket; holding a key for 0.3 s repeats steps (`holdToRepeat`, `repeatDelay` in config).
-- [ ] Step 6. Candies, baubles, score and HUD
+- [x] **Step 6. Candies, baubles, score and HUD** (2026-12-15, PR #8)
+  - `src/systems/Collectibles.js` (no three.js): candies `.` = 5, baubles `o` = 10, collected on entering the cell, `collect` event.
+  - `src/systems/Score.js`: combo for pickups within 1 s: ×2, ×3, ×4 (`config.js`), `score` / `comboEnd` events.
+  - `src/render/CollectiblesView.js`: striped red-white candy rings and coloured baubles (InstancedMesh), slowly spinning and bobbing.
+  - `src/ui/Hud.js` + `hud.css`: "Життя / Раунд / Очки" pills, combo label, floating "+N" above the rocket; Rubik font with Cyrillic.
 - [ ] Step 7. Christmas tree, round win and lives
 
 ## Stage C. Enemies and boss
