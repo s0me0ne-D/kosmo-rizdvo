@@ -48,16 +48,32 @@ export class Enemy {
     return this.wait > 0;
   }
 
-  #plan(ctx, currentDir) {
-    this.target = targetFor(this, ctx);
-    return chooseDirection(this.grid, this.x, this.y, currentDir, this.target);
+  /** True if this enemy (out of the nest) stands on or is moving into (x, y). */
+  occupies(x, y) {
+    if (this.inNest) return false;
+    if (this.x === x && this.y === y) return true;
+    if (!this.dir) return false;
+    const v = DIR_VEC[this.dir];
+    return this.x + v.x === x && this.y + v.y === y;
   }
 
-  /** @param ctx { grid, player, phase } */
+  #blockedBy(ctx) {
+    const others = (ctx.enemies ?? []).filter((e) => e !== this);
+    return (x, y) => others.some((e) => e.occupies(x, y));
+  }
+
+  #plan(ctx, currentDir) {
+    this.target = targetFor(this, ctx);
+    return chooseDirection(this.grid, this.x, this.y, currentDir, this.target, Math.random, this.#blockedBy(ctx));
+  }
+
+  /** @param ctx { grid, player, phase, enemies } */
   update(dt, ctx) {
     this.prev = this.pos;
     if (this.wait > 0) {
       this.wait -= dt;
+      // Leave the nest only when its exit cell is free.
+      if (this.wait <= 0 && this.#blockedBy(ctx)(this.x, this.y)) this.wait = 0.1;
       return;
     }
     if (!this.dir) {

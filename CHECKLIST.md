@@ -68,6 +68,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - Phases: scatter 7 s (each heads to its own corner) ↔ chase 20 s, shared timer, `enemyPhase` event; timers in `config.js`.
   - Nest: Koliuchky leave one by one every 3 s; count per round from `CONFIG.enemies.countByRound` (3, 3, then 4).
   - DEV key G: coloured rings on each enemy's target cell (`src/render/DebugTargets.js`).
+  - Fix (PR #13): Koliuchky never overlap. A cell an enemy stands on or moves into is taken; others pick another way (a 180° turn is allowed if it is the only free one) or wait. They leave the nest only when its cell is free, and waiting ones sit side by side in the nest.
 - [ ] Step 10. Boss Svarliuk
 
 ## Stage D. Power-ups and rockets

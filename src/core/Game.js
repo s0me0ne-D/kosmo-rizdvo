@@ -42,6 +42,14 @@ export const STATES = {
  * Logic updates run only in the "playing" state; the scene (snow, sky)
  * keeps rendering in every state.
  */
+/** Offset (in cells) of a waiting Koliuchka inside the nest: 1, 2 side by side, 3-4 in a 2×2 block. */
+function nestSlotOffset(slot, count) {
+  const gap = 0.44;
+  const x = count === 1 ? 0 : ((slot % 2) - 0.5) * gap;
+  const z = count <= 2 ? 0 : (Math.floor(slot / 2) - 0.5) * gap;
+  return { x, z };
+}
+
 export class Game {
   constructor({ canvas, ui }) {
     this.bus = bus;
@@ -205,7 +213,13 @@ export class Game {
       this.playerView.render(this.player, alpha, frameDt);
       this.itemsView.render(frameDt);
       this.treeView.render(frameDt);
-      for (const ev of this.enemyViews) ev.render(alpha, frameDt);
+      // Koliuchky waiting in the nest sit side by side instead of in one spot.
+      const waiting = this.enemies.filter((e) => e.inNest).sort((a, b) => a.wait - b.wait);
+      this.enemyViews.forEach((ev, i) => {
+        const slot = waiting.indexOf(this.enemies[i]);
+        ev.nestOffset = slot < 0 ? null : nestSlotOffset(slot, waiting.length);
+        ev.render(alpha, frameDt);
+      });
       this.debugTargets?.render(this.enemies);
     };
 
@@ -231,7 +245,7 @@ export class Game {
           this.score.update(dt);
           this.items.collectAt(this.player.x, this.player.y);
           this.phases.update(dt);
-          const ctx = { grid: this.grid, player: this.player, phase: this.phases.phase };
+          const ctx = { grid: this.grid, player: this.player, phase: this.phases.phase, enemies: this.enemies };
           for (const e of this.enemies) e.update(dt, ctx);
           if (checkPlayerHit(this.player, this.enemies, bus)) {
             this.loseLife();

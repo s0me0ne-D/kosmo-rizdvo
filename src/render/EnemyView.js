@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 
 const { colors } = CONFIG;
 const YAW = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 };
+const NEST_SCALE = 0.65;
 export const SCARF = { chaser: colors.scarfChaser, ambusher: colors.scarfAmbusher, wanderer: colors.scarfWanderer };
 
 function angleDelta(a, b) {
@@ -60,6 +61,7 @@ export class EnemyView {
       if (o.isMesh) o.castShadow = true;
     });
     this.yaw = 0;
+    this.nestOffset = null;
     this.time = Math.random() * 10;
     this.snap();
     scene.add(this.root);
@@ -85,8 +87,12 @@ export class EnemyView {
     const a = e.prev;
     const b = e.pos;
     const p = this.grid.toWorld(a.x + (b.x - a.x) * alpha, a.y + (b.y - a.y) * alpha);
-    this.root.position.x = p.x;
-    this.root.position.z = p.z;
+    // In the nest: smaller, lined up along the row (nestOffset set by Game).
+    const inNest = this.nestOffset != null;
+    const s = this.grid.cellSize;
+    this.root.position.x = p.x + (inNest ? this.nestOffset.x * s : 0);
+    this.root.position.z = p.z + (inNest ? this.nestOffset.z * s : 0);
+    this.root.scale.setScalar(inNest ? NEST_SCALE : 1);
     this.yaw += angleDelta(this.yaw, YAW[e.facing]) * Math.min(1, 12 * dt);
     this.root.rotation.y = this.yaw;
 

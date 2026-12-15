@@ -44,11 +44,14 @@ export function openDirections(grid, x, y) {
 
 /**
  * Next direction for an enemy on (x, y). Never turns back 180° unless it is
- * a dead end. With a target: the step closest to it along the maze.
+ * the only free way (dead end, or the way ahead is taken by another enemy).
+ * With a target: the step closest to it along the maze.
  * Without a target (null): a random allowed direction.
+ * `isBlocked(x, y)` marks cells taken by other enemies; null means "wait".
  */
-export function chooseDirection(grid, x, y, currentDir, target, rand = Math.random) {
+export function chooseDirection(grid, x, y, currentDir, target, rand = Math.random, isBlocked = null) {
   let options = openDirections(grid, x, y);
+  if (isBlocked) options = options.filter((d) => !isBlocked(x + DIR_VEC[d].x, y + DIR_VEC[d].y));
   if (options.length === 0) return null;
   if (currentDir && options.length > 1) options = options.filter((d) => d !== OPPOSITE[currentDir]);
   if (!target) return options[Math.floor(rand() * options.length)];
