@@ -63,7 +63,11 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - `src/systems/Collisions.js`: touch (< 0.5 cell between centres) → `hit` → `loseLife()`; Koliuchky return to the nest; rocket blinks 2 s.
   - `src/render/EnemyView.js`: placeholder Koliuchka: green spiky ball, one big eye, red scarf, hops while moving.
   - DEV key K removed.
-- [ ] Step 9. Three Koliuchka types and behavior phases
+- [x] **Step 9. Three Koliuchka types and behavior phases** (2026-12-15, PR #12)
+  - Types (`src/systems/AI.js`): chaser (red scarf, target = player), ambusher (blue, up to 4 cells ahead of the player), wanderer (yellow, random turns, chases within 5 maze steps).
+  - Phases: scatter 7 s (each heads to its own corner) ↔ chase 20 s, shared timer, `enemyPhase` event; timers in `config.js`.
+  - Nest: Koliuchky leave one by one every 3 s; count per round from `CONFIG.enemies.countByRound` (3, 3, then 4).
+  - DEV key G: coloured rings on each enemy's target cell (`src/render/DebugTargets.js`).
 - [ ] Step 10. Boss Svarliuk
 
 ## Stage D. Power-ups and rockets

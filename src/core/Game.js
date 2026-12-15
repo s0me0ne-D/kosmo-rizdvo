@@ -18,6 +18,8 @@ import { TreeView } from '../render/TreeView.js';
 import { EnemyView } from '../render/EnemyView.js';
 import { Enemy } from '../entities/Enemy.js';
 import { checkPlayerHit } from '../systems/Collisions.js';
+import { EnemyPhases, SPAWN_ORDER, cornerCells } from '../systems/AI.js';
+import { DebugTargets } from '../render/DebugTargets.js';
 import { ITEM } from '../systems/Collectibles.js';
 import { Storage } from './Storage.js';
 import * as THREE from 'three';
@@ -92,11 +94,12 @@ export class Game {
     if (this.itemsView) this.renderer.scene.remove(this.itemsView.group);
     this.itemsView = new CollectiblesView(this.renderer.scene, this.grid, this.items);
 
-    // One Koliuchka for now (more types and counts in step 9).
-    for (const v of this.enemyViews ?? []) v.dispose(this.renderer.scene);
     this.nestCell = this.grid.find(CONFIG.tiles.NEST) ?? this.startCell;
-    this.enemies = [new Enemy(this.grid, this.nestCell, { type: 'chaser' })];
-    this.enemyViews = this.enemies.map((e) => new EnemyView(this.renderer.scene, this.grid, e));
+    this.corners = cornerCells(this.grid);
+    this.phases ??= new EnemyPhases(bus);
+    this.#spawnEnemies(1);
+    this.debugTargets?.dispose();
+    this.debugTargets = import.meta.env.DEV ? new DebugTargets(this.renderer.scene, this.grid) : null;
 
     this.treeView?.dispose();
     this.treeView = new TreeView(this.renderer.scene, this.grid, this.level, bus);
@@ -128,8 +131,26 @@ export class Game {
     this.items.reset();
     this.itemsView.build();
     this.treeView.reset(this.items.count(ITEM.BAUBLE));
-    this.#resetEnemies();
+    this.#spawnEnemies(this.roundNumber);
+    this.phases.reset();
     this.hud.setRound(this.roundNumber);
+  }
+
+  /** Create the round's Koliuchky: types in SPAWN_ORDER, leaving the nest one by one. */
+  #spawnEnemies(round) {
+    for (const v of this.enemyViews ?? []) v.dispose(this.renderer.scene);
+    const counts = CONFIG.enemies.countByRound;
+    const count = counts[Math.min(round, counts.length) - 1];
+    this.enemies = Array.from({ length: count }, (_, i) => {
+      const type = SPAWN_ORDER[i % SPAWN_ORDER.length];
+      return new Enemy(this.grid, this.nestCell, {
+        type,
+        corner: this.corners[i % this.corners.length],
+        delay: CONFIG.enemies.firstExitDelay + i * CONFIG.enemies.releaseInterval,
+      });
+    });
+    this.enemyViews = this.enemies.map((e) => new EnemyView(this.renderer.scene, this.grid, e));
+    if (this.level) for (const ev of this.enemyViews) ev.visible = this.level.visible;
   }
 
   #resetEnemies() {
@@ -137,6 +158,7 @@ export class Game {
       e.reset();
       this.enemyViews[i].snap();
     });
+    this.phases.reset();
   }
 
   /** +1 life for every CONFIG.player.extraLifeEvery points (up to maxLives). */
@@ -184,6 +206,7 @@ export class Game {
       this.itemsView.render(frameDt);
       this.treeView.render(frameDt);
       for (const ev of this.enemyViews) ev.render(alpha, frameDt);
+      this.debugTargets?.render(this.enemies);
     };
 
     this.fsm
@@ -207,8 +230,9 @@ export class Game {
           this.player.update(dt, this.input.held);
           this.score.update(dt);
           this.items.collectAt(this.player.x, this.player.y);
-          const target = { x: this.player.x, y: this.player.y };
-          for (const e of this.enemies) e.update(dt, target);
+          this.phases.update(dt);
+          const ctx = { grid: this.grid, player: this.player, phase: this.phases.phase };
+          for (const e of this.enemies) e.update(dt, ctx);
           if (checkPlayerHit(this.player, this.enemies, bus)) {
             this.loseLife();
             return;
@@ -275,6 +299,8 @@ export class Game {
       if (e.repeat) return;
       if (startFromScreen()) return;
       if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause();
+      // DEV only: show where each Koliuchka is heading.
+      if (import.meta.env.DEV && e.code === 'KeyG') this.debugTargets?.toggle();
     });
 
     this.overlay.onClick(() => {
