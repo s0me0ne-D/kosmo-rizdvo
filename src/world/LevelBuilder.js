@@ -31,7 +31,7 @@ export function buildLevel(grid) {
 
   // Walls: grey cubes, all in a single draw call.
   const walls = grid.findAll(tiles.WALL);
-  const wallHeight = 0.8 * s;
+  const wallHeight = 0.6 * s;
   const wallMesh = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.96 * s, wallHeight, 0.96 * s),
     new THREE.MeshStandardMaterial({ color: colors.wall, roughness: 0.8 }),

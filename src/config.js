@@ -25,11 +25,14 @@ export const CONFIG = {
     tree: 0x1f8a5b,
     treeTrunk: 0x6b3f22,
     nest: 0x2b1f3a,
+    rocketBody: 0xf3f1ea,
+    rocketAccent: 0xe8384f,
+    rocketFlame: 0xffa531,
   },
 
   // --- Balance (used from later steps) ---
   player: {
-    speed: 4, // cells per second (later: step 5)
+    speed: 4, // cells per second
     startLives: 3, // later: step 7
     extraLifeEvery: 10000, // points (later: step 7)
     maxLives: 5, // later: step 21
