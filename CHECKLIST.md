@@ -39,6 +39,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - `src/entities/Player.js` (no three.js): cell-to-cell movement at `CONFIG.player.speed`, buffered turn at the next possible cell, instant U-turn, stops in front of walls; starts on `P`.
   - `src/render/PlayerView.js`: placeholder rocket (cone + cylinder + fins + flame), turns to the heading, hover bob and banking on turns, interpolated between logic steps.
   - Walls lowered to 0.6 so the rocket stays visible in corridors.
+  - Change (PR #7, requested): step movement: one key press = one cell (smooth 6 cells/s glide); one press during a glide is queued; pressing into a wall only turns the rocket; holding a key for 0.3 s repeats steps (`holdToRepeat`, `repeatDelay` in config).
 - [ ] Step 6. Candies, baubles, score and HUD
 - [ ] Step 7. Christmas tree, round win and lives
 

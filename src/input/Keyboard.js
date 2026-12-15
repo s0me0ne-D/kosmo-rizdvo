@@ -18,11 +18,20 @@ export class Keyboard {
       const dir = KEYMAP[e.code];
       if (dir) {
         e.preventDefault(); // no page scrolling with arrows
-        if (!e.repeat) input.pushDirection(dir);
+        if (!e.repeat) {
+          input.pushDirection(dir);
+          input.setHeld(dir, true);
+        }
       } else if (e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) input.pushFire();
       }
     });
+    target.addEventListener('keyup', (e) => {
+      const dir = KEYMAP[e.code];
+      if (dir) input.setHeld(dir, false);
+    });
+    // Releasing keys while the window is unfocused must not leave them "held".
+    window.addEventListener('blur', () => input.clear());
   }
 }
