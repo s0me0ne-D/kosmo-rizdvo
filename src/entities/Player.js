@@ -24,6 +24,7 @@ export class Player {
     this.queued = null; // one step pressed during the current glide
     this.progress = 0; // 0..1 between (x, y) and the next cell
     this.prev = { x: this.x, y: this.y };
+    this.invulnerable = 0; // seconds left after losing a life
   }
 
   /** Continuous position in grid units. */
@@ -73,6 +74,7 @@ export class Player {
    */
   update(dt, held = null) {
     this.prev = this.pos;
+    if (this.invulnerable > 0) this.invulnerable = Math.max(0, this.invulnerable - dt);
 
     if (!this.dir) {
       if (held && CONFIG.player.holdToRepeat) this.#startStep(held);

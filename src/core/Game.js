@@ -14,6 +14,9 @@ import { Hud } from '../ui/Hud.js';
 import { Collectibles } from '../systems/Collectibles.js';
 import { Score } from '../systems/Score.js';
 import { CollectiblesView } from '../render/CollectiblesView.js';
+import { TreeView } from '../render/TreeView.js';
+import { ITEM } from '../systems/Collectibles.js';
+import { Storage } from './Storage.js';
 import * as THREE from 'three';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { Loop } from './Loop.js';
@@ -49,6 +52,7 @@ export class Game {
     this.score = new Score(bus);
     this.hud = new Hud(ui, bus, () => this.rocketScreenPos());
     this.lives = CONFIG.player.startLives;
+    this.nextLifeAt = CONFIG.player.extraLifeEvery;
     this.roundNumber = 1;
 
     this.loadLevel(level1);
@@ -84,6 +88,10 @@ export class Game {
     this.items = new Collectibles(this.grid, bus);
     if (this.itemsView) this.renderer.scene.remove(this.itemsView.group);
     this.itemsView = new CollectiblesView(this.renderer.scene, this.grid, this.items);
+
+    this.treeView?.dispose();
+    this.treeView = new TreeView(this.renderer.scene, this.grid, this.level, bus);
+    this.treeView.reset(this.items.count(ITEM.BAUBLE));
   }
 
   set worldVisible(v) {
@@ -93,17 +101,52 @@ export class Game {
     this.hud.visible = v;
   }
 
-  /** Start a fresh game: full map, score 0, starting lives. */
+  /** Start a fresh game: full map, score 0, starting lives, round 1. */
   newGame() {
+    this.score.reset();
+    this.lives = CONFIG.player.startLives;
+    this.nextLifeAt = CONFIG.player.extraLifeEvery;
+    this.roundNumber = 1;
+    this.hud.setLives(this.lives);
+    this.startRound();
+  }
+
+  /** Reset the map for the current round number (score and lives stay). */
+  startRound() {
     this.player.reset(this.startCell);
     this.playerView.snap(this.player);
     this.items.reset();
     this.itemsView.build();
-    this.score.reset();
-    this.lives = CONFIG.player.startLives;
-    this.roundNumber = 1;
-    this.hud.setLives(this.lives);
+    this.treeView.reset(this.items.count(ITEM.BAUBLE));
     this.hud.setRound(this.roundNumber);
+  }
+
+  /** +1 life for every CONFIG.player.extraLifeEvery points (up to maxLives). */
+  #checkExtraLife(total) {
+    while (total >= this.nextLifeAt) {
+      this.nextLifeAt += CONFIG.player.extraLifeEvery;
+      if (this.lives < CONFIG.player.maxLives) {
+        this.lives++;
+        this.hud.setLives(this.lives);
+        this.hud.floatText('+1 життя', true);
+        bus.emit('lifeGained', this.lives);
+      }
+    }
+  }
+
+  /** Lose a life: back to the start with a short invulnerability, or game over. */
+  loseLife() {
+    if (!this.fsm.is(STATES.PLAYING) || this.player.invulnerable > 0) return;
+    this.lives--;
+    this.hud.setLives(this.lives);
+    bus.emit('loseLife', this.lives);
+    if (this.lives <= 0) {
+      this.fsm.set(STATES.GAME_OVER);
+      return;
+    }
+    this.player.reset(this.startCell);
+    this.player.invulnerable = CONFIG.player.invulnerableTime;
+    this.playerView.snap(this.player);
   }
 
   /** Screen position (px) slightly above the rocket, for floating labels. */
@@ -117,6 +160,12 @@ export class Game {
 
   #addStates() {
     const { overlay } = this;
+    const renderWorld = (alpha, frameDt) => {
+      this.playerView.render(this.player, alpha, frameDt);
+      this.itemsView.render(frameDt);
+      this.treeView.render(frameDt);
+    };
+
     this.fsm
       .add(STATES.MENU, {
         enter: () => {
@@ -130,7 +179,7 @@ export class Game {
           overlay.hide();
           // The key that started or resumed the game must not move the rocket.
           this.input.clear();
-          if (prev !== STATES.PAUSED) this.newGame();
+          if (prev === STATES.MENU || prev === STATES.GAME_OVER) this.newGame();
         },
         update: (dt) => {
           const cmd = this.input.consume();
@@ -138,28 +187,59 @@ export class Game {
           this.player.update(dt, this.input.held);
           this.score.update(dt);
           this.items.collectAt(this.player.x, this.player.y);
+          if (this.items.count(ITEM.BAUBLE) === 0) this.fsm.set(STATES.ROUND_WIN);
         },
-        render: (alpha, frameDt) => {
-          this.playerView.render(this.player, alpha, frameDt);
-          this.itemsView.render(frameDt);
-        },
+        render: renderWorld,
       })
       .add(STATES.PAUSED, {
-        render: (alpha, frameDt) => this.playerView.render(this.player, alpha, frameDt),
         enter: () => overlay.show('Пауза', 'Натисни Esc або P, щоб продовжити'),
+        render: renderWorld,
       })
       .add(STATES.ROUND_WIN, {
-        enter: () => overlay.show('Раунд пройдено!'),
+        enter: () => {
+          this.roundTimer = CONFIG.round.winPause;
+          overlay.show('Раунд пройдено!', `Далі раунд ${this.roundNumber + 1}`);
+          bus.emit('roundWin', this.roundNumber);
+        },
+        update: (dt) => {
+          this.roundTimer -= dt;
+          if (this.roundTimer <= 0) {
+            this.roundNumber++;
+            this.startRound(); // endless: the next round starts on the same map for now
+            this.fsm.set(STATES.PLAYING);
+          }
+        },
+        render: renderWorld,
       })
       .add(STATES.GAME_OVER, {
-        enter: () => overlay.show('Кінець гри', 'Натисни будь-яку клавішу'),
+        enter: () => {
+          this.gameOverAt = performance.now();
+          const best = Storage.get('best', 0);
+          const isRecord = this.score.total > best;
+          if (isRecord) Storage.set('best', this.score.total);
+          overlay.show(
+            'Кінець гри',
+            `Очки: ${this.score.total} · Раунд: ${this.roundNumber}`,
+            {
+              extra: isRecord ? 'Новий рекорд!' : `Твій рекорд: ${best}`,
+              button: 'Ще раз',
+            },
+          );
+          bus.emit('gameOver', { score: this.score.total, round: this.roundNumber });
+        },
+        render: renderWorld,
       });
   }
 
   #bindInput() {
     const startFromScreen = () => {
-      if (this.fsm.is(STATES.MENU) || this.fsm.is(STATES.GAME_OVER)) {
+      if (this.fsm.is(STATES.MENU)) {
         this.fsm.set(STATES.PLAYING);
+        return true;
+      }
+      if (this.fsm.is(STATES.GAME_OVER)) {
+        // Short guard so a key still held at the moment of death doesn't skip the screen.
+        if (performance.now() - this.gameOverAt > 800) this.fsm.set(STATES.PLAYING);
         return true;
       }
       return false;
@@ -169,12 +249,19 @@ export class Game {
       if (e.repeat) return;
       if (startFromScreen()) return;
       if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause();
+      // DEV-only cheat for testing lives (removed once enemies exist, step 8).
+      if (import.meta.env.DEV && e.code === 'KeyK') this.loseLife();
     });
 
     this.overlay.onClick(() => {
       if (startFromScreen()) return;
       if (this.fsm.is(STATES.PAUSED)) this.togglePause();
     });
+    this.overlay.onButton(() => {
+      if (this.fsm.is(STATES.GAME_OVER)) this.fsm.set(STATES.PLAYING);
+    });
+
+    bus.on('score', ({ total }) => this.#checkExtraLife(total));
 
     // Leaving the tab pauses the game.
     document.addEventListener('visibilitychange', () => {

@@ -30,14 +30,19 @@ export const CONFIG = {
     rocketFlame: 0xffa531,
   },
 
+  round: {
+    winPause: 3, // seconds on the "round complete" screen
+  },
+
   // --- Balance (used from later steps) ---
   player: {
     speed: 6, // cells per second while gliding one step
     holdToRepeat: true, // holding a direction key keeps stepping cell by cell
     repeatDelay: 0.3, // seconds a key must be held before steps repeat
-    startLives: 3, // shown in the HUD; losing lives comes in step 7
-    extraLifeEvery: 10000, // points (later: step 7)
-    maxLives: 5, // later: step 21
+    startLives: 3,
+    extraLifeEvery: 10000, // points for +1 life
+    maxLives: 5,
+    invulnerableTime: 2, // seconds of blinking after losing a life
   },
   score: {
     candy: 5,
