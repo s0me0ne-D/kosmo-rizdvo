@@ -57,7 +57,12 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 ## Stage C. Enemies and boss
 
-- [ ] Step 8. First Koliuchka and collisions
+- [x] **Step 8. First Koliuchka and collisions** (2026-12-15, PR #11)
+  - `src/systems/AI.js` (no three.js): BFS distance map over the grid; at each cell the enemy takes the step that is closest to the target, never turning back 180° unless it's a dead end.
+  - `src/entities/Enemy.js`: grid movement at `CONFIG.enemies.speed` = 3.4 cells/s (the player steps per key press, up to 6 cells/s while holding), waits 2 s in the nest.
+  - `src/systems/Collisions.js`: touch (< 0.5 cell between centres) → `hit` → `loseLife()`; Koliuchky return to the nest; rocket blinks 2 s.
+  - `src/render/EnemyView.js`: placeholder Koliuchka: green spiky ball, one big eye, red scarf, hops while moving.
+  - DEV key K removed.
 - [ ] Step 9. Three Koliuchka types and behavior phases
 - [ ] Step 10. Boss Svarliuk
 

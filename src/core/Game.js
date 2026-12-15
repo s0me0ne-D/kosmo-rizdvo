@@ -15,6 +15,9 @@ import { Collectibles } from '../systems/Collectibles.js';
 import { Score } from '../systems/Score.js';
 import { CollectiblesView } from '../render/CollectiblesView.js';
 import { TreeView } from '../render/TreeView.js';
+import { EnemyView } from '../render/EnemyView.js';
+import { Enemy } from '../entities/Enemy.js';
+import { checkPlayerHit } from '../systems/Collisions.js';
 import { ITEM } from '../systems/Collectibles.js';
 import { Storage } from './Storage.js';
 import * as THREE from 'three';
@@ -89,6 +92,12 @@ export class Game {
     if (this.itemsView) this.renderer.scene.remove(this.itemsView.group);
     this.itemsView = new CollectiblesView(this.renderer.scene, this.grid, this.items);
 
+    // One Koliuchka for now (more types and counts in step 9).
+    for (const v of this.enemyViews ?? []) v.dispose(this.renderer.scene);
+    this.nestCell = this.grid.find(CONFIG.tiles.NEST) ?? this.startCell;
+    this.enemies = [new Enemy(this.grid, this.nestCell, { type: 'chaser' })];
+    this.enemyViews = this.enemies.map((e) => new EnemyView(this.renderer.scene, this.grid, e));
+
     this.treeView?.dispose();
     this.treeView = new TreeView(this.renderer.scene, this.grid, this.level, bus);
     this.treeView.reset(this.items.count(ITEM.BAUBLE));
@@ -98,6 +107,7 @@ export class Game {
     this.level.visible = v;
     this.playerView.visible = v;
     this.itemsView.visible = v;
+    for (const ev of this.enemyViews) ev.visible = v;
     this.hud.visible = v;
   }
 
@@ -118,7 +128,15 @@ export class Game {
     this.items.reset();
     this.itemsView.build();
     this.treeView.reset(this.items.count(ITEM.BAUBLE));
+    this.#resetEnemies();
     this.hud.setRound(this.roundNumber);
+  }
+
+  #resetEnemies() {
+    this.enemies.forEach((e, i) => {
+      e.reset();
+      this.enemyViews[i].snap();
+    });
   }
 
   /** +1 life for every CONFIG.player.extraLifeEvery points (up to maxLives). */
@@ -147,6 +165,7 @@ export class Game {
     this.player.reset(this.startCell);
     this.player.invulnerable = CONFIG.player.invulnerableTime;
     this.playerView.snap(this.player);
+    this.#resetEnemies(); // Koliuchky go back to the nest
   }
 
   /** Screen position (px) slightly above the rocket, for floating labels. */
@@ -164,6 +183,7 @@ export class Game {
       this.playerView.render(this.player, alpha, frameDt);
       this.itemsView.render(frameDt);
       this.treeView.render(frameDt);
+      for (const ev of this.enemyViews) ev.render(alpha, frameDt);
     };
 
     this.fsm
@@ -187,6 +207,12 @@ export class Game {
           this.player.update(dt, this.input.held);
           this.score.update(dt);
           this.items.collectAt(this.player.x, this.player.y);
+          const target = { x: this.player.x, y: this.player.y };
+          for (const e of this.enemies) e.update(dt, target);
+          if (checkPlayerHit(this.player, this.enemies, bus)) {
+            this.loseLife();
+            return;
+          }
           if (this.items.count(ITEM.BAUBLE) === 0) this.fsm.set(STATES.ROUND_WIN);
         },
         render: renderWorld,
@@ -249,8 +275,6 @@ export class Game {
       if (e.repeat) return;
       if (startFromScreen()) return;
       if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause();
-      // DEV-only cheat for testing lives (removed once enemies exist, step 8).
-      if (import.meta.env.DEV && e.code === 'KeyK') this.loseLife();
     });
 
     this.overlay.onClick(() => {
