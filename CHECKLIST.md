@@ -1,55 +1,55 @@
-# Чеклист кроків
+# Step checklist
 
-План: [Покрокові завдання](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) · [Дизайн-план](https://claude.ai/artifact/TbP7NEZ5am8yqBaUJBrteu)
+Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) · [Design plan](https://claude.ai/artifact/TbP7NEZ5am8yqBaUJBrteu)
 
-## Етап A. Основа
+## Stage A. Foundation
 
-- [x] **Крок 1. Репозиторій, Vite і автодеплой** (2026-12-15)
+- [x] **Step 1. Repository, Vite and auto-deploy** (2026-12-15)
   - Vite 8 + three.js 0.187, `base: '/kosmo-rizdvo/'`.
-  - `index.html`: повноекранний `<canvas id="game">` і `<div id="ui">` поверх, viewport без масштабування.
-  - `src/main.js`: темно-синій фон, червоний куб обертається, ресайз, pixelRatio ≤ 2.
-  - Папки `src/core, world, entities, systems, render, input, audio, ui, net` (з `.gitkeep`).
-  - `.github/workflows/deploy.yml` за шаблоном Vite (npm ci → build → upload-pages-artifact → deploy-pages на push у `main`).
-  - `README.md`, `CREDITS.md`, `.gitignore`, цей `CHECKLIST.md`.
-- [ ] Крок 2. Ізометрична камера, світло, сніг
-- [ ] Крок 3. Сітка і мапа з тексту
-- [ ] Крок 4. Ігровий цикл і стани гри
+  - `index.html`: fullscreen `<canvas id="game">` with `<div id="ui">` on top, non-scalable viewport.
+  - `src/main.js`: dark blue background, rotating red cube, window resize, pixelRatio ≤ 2.
+  - Folders `src/core, world, entities, systems, render, input, audio, ui, net` (with `.gitkeep`).
+  - `.github/workflows/deploy.yml` from the Vite template (npm ci → build → upload-pages-artifact → deploy-pages on push to `main`).
+  - `README.md`, `CREDITS.md`, `.gitignore`, this `CHECKLIST.md`.
+- [ ] Step 2. Isometric camera, lighting, snow
+- [ ] Step 3. Grid and text-based map
+- [ ] Step 4. Game loop and game states
 
-## Етап B. Гравець і збір предметів
+## Stage B. Player and collectibles
 
-- [ ] Крок 5. Ракета і керування з клавіатури
-- [ ] Крок 6. Цукерки, кульки, очки і HUD
-- [ ] Крок 7. Ялинка, перемога в раунді і життя
+- [ ] Step 5. Rocket and keyboard controls
+- [ ] Step 6. Candies, baubles, score and HUD
+- [ ] Step 7. Christmas tree, round win and lives
 
-## Етап C. Вороги і бос
+## Stage C. Enemies and boss
 
-- [ ] Крок 8. Перша Колючка і зіткнення
-- [ ] Крок 9. Три типи Колючок і фази поведінки
-- [ ] Крок 10. Бос Сварлюк
+- [ ] Step 8. First Koliuchka and collisions
+- [ ] Step 9. Three Koliuchka types and behavior phases
+- [ ] Step 10. Boss Svarliuk
 
-## Етап D. Power-ups і ракети
+## Stage D. Power-ups and rockets
 
-- [ ] Крок 11. Зірки і три power-ups
-- [ ] Крок 12. Ракетниця
+- [ ] Step 11. Stars and three power-ups
+- [ ] Step 12. Rocket launcher
 
-## Етап E. Мобільне керування, звук, меню
+## Stage E. Mobile controls, sound, menus
 
-- [ ] Крок 13. Керування на телефоні
-- [ ] Крок 14. Звук і музика
-- [ ] Крок 15. Меню, пауза, кінець гри
+- [ ] Step 13. Phone controls
+- [ ] Step 14. Sound and music
+- [ ] Step 15. Menu, pause, game over
 
-## Етап F. Таблиця рекордів Supabase
+## Stage F. Supabase leaderboard
 
-- [ ] Крок 16. База і клієнт рекордів
-- [ ] Крок 17. Ім'я після гри, топ-10 і офлайн
+- [ ] Step 16. Database and leaderboard client
+- [ ] Step 17. Name entry, top 10 and offline mode
 
-## Етап G. Візуал і рівні
+## Stage G. Visuals and levels
 
-- [ ] Крок 18. Справжні моделі світу і ракети
-- [ ] Крок 19. Сварлюк і Колючки
-- [ ] Крок 20. Святкові ефекти
-- [ ] Крок 21. П'ять рівнів, нескінченні цикли і баланс
+- [ ] Step 18. Real world and rocket models
+- [ ] Step 19. Svarliuk and Koliuchky models
+- [ ] Step 20. Festive effects
+- [ ] Step 21. Five levels, endless cycles and balance
 
-## Етап H. Реліз
+## Stage H. Release
 
-- [ ] Крок 22. Фінальна перевірка і деплой
+- [ ] Step 22. Final check and deploy

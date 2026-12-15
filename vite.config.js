@@ -1,11 +1,11 @@
 import { defineConfig } from 'vite';
 
-// base має збігатися з назвою репозиторію для GitHub Pages:
-// https://<акаунт>.github.io/kosmo-rizdvo/
+// base must match the repository name for GitHub Pages:
+// https://<account>.github.io/kosmo-rizdvo/
 export default defineConfig({
   base: '/kosmo-rizdvo/',
   build: {
-    // three.js сам по собі ~600 КБ, тож стандартний ліміт 500 КБ дає зайве попередження.
+    // three.js alone is ~600 KB, so the default 500 KB limit gives a pointless warning.
     chunkSizeWarningLimit: 1000,
   },
 });

@@ -1,42 +1,43 @@
-# Космо-Різдво
+# Kosmo-Rizdvo (Космо-Різдво)
 
-Браузерна ізометрична гра для різдвяного хакатону: астронавт на ракеті збирає цукерки і кульки,
-повертає прикраси на ялинку і тікає від боса Сварлюка та його Колючок.
+An isometric browser game for a Christmas hackathon: an astronaut on a rocket collects candies and
+baubles, returns ornaments to the Christmas tree, and escapes the boss Svarliuk and his Koliuchky minions.
+The game is endless: it ends only when you run out of lives.
 
-Стек: Vite + ванільний JS + three.js.
+Stack: Vite + vanilla JS + three.js.
 
-## Як запустити локально
+## Run locally
 
-Потрібен Node.js 20.19+ або 22.12+.
+Requires Node.js 20.19+ or 22.12+.
 
 ```bash
 npm install
-npm run dev      # dev-сервер, відкрий посилання з терміналу
-npm run build    # продакшн-збірка в dist/
-npm run preview  # перегляд зібраної версії
+npm run dev      # dev server, open the link printed in the terminal
+npm run build    # production build into dist/
+npm run preview  # preview the production build
 ```
 
-## Деплой
+## Deploy
 
-Кожен push у `main` збирає гру і публікує її на GitHub Pages
-(`.github/workflows/deploy.yml`). Один раз потрібно увімкнути
+Every push to `main` builds the game and publishes it to GitHub Pages
+(`.github/workflows/deploy.yml`). One-time setup:
 **Settings → Pages → Source: GitHub Actions**.
 
-Гра буде доступна за адресою: https://s0me0ne-d.github.io/kosmo-rizdvo/
+The game will be available at: https://s0me0ne-d.github.io/kosmo-rizdvo/
 
-## Структура
+## Structure
 
 ```
 src/
-  core/      ігровий цикл, стани, EventBus
-  world/     сітка, рівні, побудова мапи
-  entities/  гравець, вороги, бос, снаряди
-  systems/   AI, зіткнення, очки, power-ups
-  render/    рендер, камера, ефекти
-  input/     клавіатура, тач
-  audio/     звук і музика
-  ui/        HUD, меню
-  net/       таблиця рекордів
+  core/      game loop, states, EventBus
+  world/     grid, levels, map building
+  entities/  player, enemies, boss, projectiles
+  systems/   AI, collisions, score, power-ups
+  render/    renderer, camera, effects
+  input/     keyboard, touch
+  audio/     sound and music
+  ui/        HUD, menus
+  net/       leaderboard
 ```
 
-Прогрес по кроках: [CHECKLIST.md](CHECKLIST.md). Асети і ліцензії: [CREDITS.md](CREDITS.md).
+Step progress: [CHECKLIST.md](CHECKLIST.md). Assets and licenses: [CREDITS.md](CREDITS.md).

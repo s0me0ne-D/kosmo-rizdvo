@@ -1,19 +1,19 @@
-# Автори і асети
+# Credits
 
-## Команда
+## Team
 
 - Denis Zdybel
-- _(додати учасників команди)_
+- _(add team members)_
 
-## Асети
+## Assets
 
-Використовуємо лише ліцензії CC0 або CC-BY. Кожен асет записуємо сюди.
+Only CC0 or CC-BY licensed assets are used. Every asset is listed here.
 
-| Асет | Автор | Джерело | Ліцензія | Де використано |
-| ---- | ----- | ------- | -------- | -------------- |
-| _поки немає_ | | | | |
+| Asset | Author | Source | License | Used for |
+| ----- | ------ | ------ | ------- | -------- |
+| _none yet_ | | | | |
 
-## Бібліотеки
+## Libraries
 
 - [three.js](https://threejs.org/) (MIT)
 - [Vite](https://vite.dev/) (MIT)
