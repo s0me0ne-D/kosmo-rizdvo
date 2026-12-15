@@ -75,6 +75,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - Appears from round 2, 20 s into the round: jumps out of the nest, the camera zooms in briefly, banner "Сварлюк йде по свято!". Catching the player sends him back to the nest for 3 s.
   - Placeholder look (`src/render/BossView.js`): big lime fur ball, two amber eyes with sly brows, a grin, red-green striped scarf, sack (shows the stolen bauble), health bar above the head, stun stars. No Santa hat.
   - Defeat = +1000 points. DEV key B deals one hit until rockets exist (step 12).
+  - Tuning (PR #15, Denis: round 1 was too hard): Koliuchky drawn at 72% size; round 1 has 2 Koliuchky at 2.6 cells/s, +0.2 cells/s per round up to 3.8; counts per round 2, 3, 3, then 4; they leave the nest 3 s after the start and every 5 s; touch distance 0.45. The boss uses 70% of the round's speed.
 
 ## Stage D. Power-ups and rockets
 

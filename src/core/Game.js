@@ -44,6 +44,12 @@ export const STATES = {
  * Logic updates run only in the "playing" state; the scene (snow, sky)
  * keeps rendering in every state.
  */
+/** Koliuchka speed for a round: starts slow and grows up to CONFIG.enemies.maxSpeed. */
+export function enemySpeed(round) {
+  const e = CONFIG.enemies;
+  return Math.min(e.speed + (round - 1) * e.speedPerRound, e.maxSpeed);
+}
+
 /** Offset (in cells) of a waiting Koliuchka inside the nest: 1, 2 side by side, 3-4 in a 2×2 block. */
 function nestSlotOffset(slot, count) {
   const gap = 0.44;
@@ -158,11 +164,13 @@ export class Game {
     for (const v of this.enemyViews ?? []) v.dispose(this.renderer.scene);
     const counts = CONFIG.enemies.countByRound;
     const count = counts[Math.min(round, counts.length) - 1];
+    const speed = enemySpeed(round);
     this.enemies = Array.from({ length: count }, (_, i) => {
       const type = SPAWN_ORDER[i % SPAWN_ORDER.length];
       return new Enemy(this.grid, this.nestCell, {
         type,
         corner: this.corners[i % this.corners.length],
+        speed,
         delay: CONFIG.enemies.firstExitDelay + i * CONFIG.enemies.releaseInterval,
       });
     });
@@ -196,6 +204,7 @@ export class Game {
       treeCells: this.treeCells,
       edgeCells: this.edgeCells,
       health: bossHealth(cycle),
+      speed: enemySpeed(round) * CONFIG.boss.speedFactor,
       delay: CONFIG.boss.spawnDelay,
     });
     this.bossView = new BossView(this.renderer.scene, this.grid, this.boss, this.camera.camera);
