@@ -3,9 +3,9 @@ import { Renderer } from './render/Renderer.js';
 import { Camera } from './render/Camera.js';
 import { Snow } from './render/Snow.js';
 import { Sky } from './render/Sky.js';
-
-// Temporary board size until levels arrive in step 3.
-const BOARD_SIZE = 11;
+import { Grid } from './world/Grid.js';
+import { buildLevel } from './world/LevelBuilder.js';
+import level1 from './world/levels/level1.txt?raw';
 
 const canvas = document.getElementById('game');
 const renderer = new Renderer(canvas);
@@ -15,14 +15,10 @@ const { scene } = renderer;
 const sky = new Sky(scene, camera.dir);
 const snow = new Snow(scene);
 
-// Temporary snowy ground: a thin white slab so its edges read in isometric view.
-const ground = new THREE.Mesh(
-  new THREE.BoxGeometry(BOARD_SIZE, 0.4, BOARD_SIZE),
-  new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.9 }),
-);
-ground.position.y = -0.2;
-ground.receiveShadow = true;
-scene.add(ground);
+const grid = new Grid(level1);
+scene.add(buildLevel(grid));
+renderer.fitShadow(Math.max(grid.worldWidth, grid.worldDepth));
+camera.fitToBoard(grid.worldWidth, grid.worldDepth);
 
 function onResize() {
   const w = window.innerWidth;
@@ -33,7 +29,6 @@ function onResize() {
   snow.fit(camera.viewRadius, renderer.pixelRatio);
 }
 window.addEventListener('resize', onResize);
-camera.fitToBoard(BOARD_SIZE, BOARD_SIZE);
 onResize();
 
 const timer = new THREE.Timer();

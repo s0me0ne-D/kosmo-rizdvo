@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { CONFIG } from '../config.js';
 
-const BG_COLOR = 0x0a1030; // deep night blue
+const BG_COLOR = CONFIG.colors.background; // deep night blue
 const MAX_PIXEL_RATIO = 2;
 
 /**
@@ -48,6 +49,17 @@ export class Renderer {
     this.scene.add(sun);
     this.scene.add(sun.target);
     this.sun = sun;
+  }
+
+  /** Size the shadow camera to cover a board of the given size (world units). */
+  fitShadow(size) {
+    const half = size / 2 + 1;
+    const s = this.sun.shadow.camera;
+    s.left = -half;
+    s.right = half;
+    s.top = half;
+    s.bottom = -half;
+    s.updateProjectionMatrix();
   }
 
   get pixelRatio() {

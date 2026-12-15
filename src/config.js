@@ -1,0 +1,57 @@
+// Single source of truth for sizes, colours and game balance.
+// Numbers marked "later" are placeholders for upcoming steps (see CHECKLIST.md).
+
+export const CONFIG = {
+  grid: {
+    cellSize: 1, // world units per grid cell
+  },
+
+  // Characters used in level files (src/world/levels/*.txt).
+  tiles: {
+    WALL: '#',
+    CANDY: '.',
+    BAUBLE: 'o',
+    TREE: 'T',
+    NEST: 'N',
+    PLAYER: 'P',
+    EMPTY: ' ',
+  },
+
+  colors: {
+    background: 0x0a1030,
+    ground: 0xf4f8ff,
+    groundEdge: 0xcfdcf5,
+    wall: 0x8a93a8,
+    tree: 0x1f8a5b,
+    treeTrunk: 0x6b3f22,
+    nest: 0x2b1f3a,
+  },
+
+  // --- Balance (used from later steps) ---
+  player: {
+    speed: 4, // cells per second (later: step 5)
+    startLives: 3, // later: step 7
+    extraLifeEvery: 10000, // points (later: step 7)
+    maxLives: 5, // later: step 21
+  },
+  score: {
+    candy: 5, // later: step 6
+    bauble: 10,
+    comboWindow: 1, // seconds between pickups to keep the combo
+    comboMax: 4, // x2, x3, x4
+    star: 50, // later: step 11
+    boss: 1000, // later: step 10
+  },
+  enemies: {
+    speedFactor: 0.9, // of player speed (later: step 8)
+    releaseInterval: 3, // seconds between nest exits (later: step 9)
+    scatterTime: 7,
+    chaseTime: 20,
+  },
+  boss: {
+    health: 3, // later: step 10
+    speedFactor: 0.7,
+    spawnRound: 2,
+    spawnDelay: 20, // seconds into the round
+  },
+};
