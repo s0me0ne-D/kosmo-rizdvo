@@ -1,0 +1,52 @@
+import { CONFIG } from '../config.js';
+
+const { tiles } = CONFIG;
+
+export const ITEM = Object.freeze({ CANDY: 'candy', BAUBLE: 'bauble' });
+
+/**
+ * Candies (.) and baubles (o) on the grid. Pure logic, no three.js.
+ * An item is collected when the player is on its cell; emits 'collect'.
+ */
+export class Collectibles {
+  constructor(grid, bus) {
+    this.grid = grid;
+    this.bus = bus;
+    this.reset();
+  }
+
+  /** Re-read all items from the level. */
+  reset() {
+    // key "x,y" → { x, y, type, index, taken }
+    this.items = new Map();
+    this.list = [];
+    const add = (cells, type) => {
+      for (const c of cells) {
+        const item = { x: c.x, y: c.y, type, index: this.list.length, taken: false };
+        this.items.set(`${c.x},${c.y}`, item);
+        this.list.push(item);
+      }
+    };
+    add(this.grid.findAll(tiles.CANDY), ITEM.CANDY);
+    add(this.grid.findAll(tiles.BAUBLE), ITEM.BAUBLE);
+    this.bus?.emit('itemsReset', this);
+  }
+
+  at(x, y) {
+    const item = this.items.get(`${x},${y}`);
+    return item && !item.taken ? item : null;
+  }
+
+  /** Collect whatever lies on the cell; returns the item or null. */
+  collectAt(x, y) {
+    const item = this.at(x, y);
+    if (!item) return null;
+    item.taken = true;
+    this.bus?.emit('collect', item);
+    return item;
+  }
+
+  count(type) {
+    return this.list.filter((i) => !i.taken && (!type || i.type === type)).length;
+  }
+}
