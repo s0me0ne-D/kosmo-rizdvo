@@ -2,28 +2,63 @@ import * as THREE from 'three';
 import { ITEM } from '../systems/Collectibles.js';
 
 const BAUBLE_COLORS = [0xe8384f, 0xffc94a, 0x4fc3f7, 0xf06292, 0x9b6bff, 0x7ee081];
-const CANDY_Y = 0.3;
+const CANDY_Y = 0.12; // the cane stands on the snow
 const BAUBLE_Y = 0.35;
 
-/** Red and white stripes for the candy ring. */
+/** Diagonal red and white stripes that wrap around the cane. */
 function stripeTexture() {
+  const size = 64;
   const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 8;
+  c.width = c.height = size;
   const ctx = c.getContext('2d');
-  for (let i = 0; i < 8; i++) {
-    ctx.fillStyle = i % 2 ? '#ffffff' : '#e8384f';
-    ctx.fillRect(i * 8, 0, 8, 8);
-  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#e8384f';
+  // One diagonal band per tile; with repeat it becomes a spiral along the tube.
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(size * 0.45, 0);
+  ctx.lineTo(size, size * 0.55);
+  ctx.lineTo(size, size);
+  ctx.lineTo(size * 0.55, size);
+  ctx.lineTo(0, size * 0.45);
+  ctx.closePath();
+  ctx.fill();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.RepeatWrapping;
-  t.repeat.set(3, 1);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(7, 1); // u runs along the cane
   return t;
 }
 
+/** Hook arc of the cane: half circle from the top of the stick downwards. */
+class HookCurve extends THREE.Curve {
+  constructor(top, radius) {
+    super();
+    this.top = top;
+    this.radius = radius;
+  }
+
+  getPoint(t, target = new THREE.Vector3()) {
+    const a = Math.PI * (1 - t); // from the stick (left) over the top to the right
+    return target.set(this.radius + Math.cos(a) * this.radius, this.top + Math.sin(a) * this.radius, 0);
+  }
+}
+
+/** Candy cane: a straight stick with a hook on top, as one tube. */
+function caneGeometry(s) {
+  const height = 0.42 * s;
+  const hook = 0.1 * s;
+  const path = new THREE.CurvePath();
+  path.add(new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, height, 0)));
+  path.add(new HookCurve(height, hook));
+  const geo = new THREE.TubeGeometry(path, 40, 0.048 * s, 8, false);
+  geo.translate(-hook, 0, 0); // centre the cane over its cell
+  return geo;
+}
+
 /**
- * Candies as small striped rings, baubles as shiny spheres; both InstancedMesh.
+ * Candies as small striped candy canes, baubles as shiny spheres; both InstancedMesh.
  * Collected items are hidden by scaling their instance to zero.
  */
 export class CollectiblesView {
@@ -49,7 +84,7 @@ export class CollectiblesView {
     const baubles = this.items.list.filter((i) => i.type === ITEM.BAUBLE);
 
     this.candyMesh = new THREE.InstancedMesh(
-      new THREE.TorusGeometry(0.11 * s, 0.05 * s, 8, 16),
+      caneGeometry(s),
       new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.35 }),
       Math.max(candies.length, 1),
     );
@@ -93,7 +128,7 @@ export class CollectiblesView {
 
   render(dt) {
     this.time += dt;
-    this.#place(this.candyMesh, this.candies, CANDY_Y, Math.PI / 2.5, dt);
+    this.#place(this.candyMesh, this.candies, CANDY_Y, 0, dt);
     this.#place(this.baubleMesh, this.baubles, BAUBLE_Y, 0, dt);
   }
 }
