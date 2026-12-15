@@ -70,6 +70,22 @@ export class Camera {
     c.updateProjectionMatrix();
   }
 
+  /** Short zoom-in and back (e.g. when the boss appears). */
+  pulse(amount = 0.2, duration = 1.6) {
+    this.pulseAmount = amount;
+    this.pulseTime = 0;
+    this.pulseDuration = duration;
+  }
+
+  update(dt) {
+    if (this.pulseDuration == null) return;
+    this.pulseTime += dt;
+    const t = Math.min(1, this.pulseTime / this.pulseDuration);
+    this.camera.zoom = 1 + Math.sin(Math.PI * t) * this.pulseAmount;
+    this.camera.updateProjectionMatrix();
+    if (t >= 1) this.pulseDuration = null;
+  }
+
   /** Half of the visible diagonal in world units (used to size the sky). */
   get viewRadius() {
     const c = this.camera;

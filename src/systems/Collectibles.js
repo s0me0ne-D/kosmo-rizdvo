@@ -22,7 +22,7 @@ export class Collectibles {
     this.list = [];
     const add = (cells, type) => {
       for (const c of cells) {
-        const item = { x: c.x, y: c.y, type, index: this.list.length, taken: false };
+        const item = { x: c.x, y: c.y, home: { x: c.x, y: c.y }, type, index: this.list.length, taken: false };
         this.items.set(`${c.x},${c.y}`, item);
         this.list.push(item);
       }
@@ -44,6 +44,17 @@ export class Collectibles {
     item.taken = true;
     this.bus?.emit('collect', item);
     return item;
+  }
+
+  /** Put a collected item back on the field at (x, y) (the boss drops a stolen bauble). */
+  relocate(item, x, y) {
+    const oldKey = `${item.x},${item.y}`;
+    if (this.items.get(oldKey) === item) this.items.delete(oldKey);
+    item.x = x;
+    item.y = y;
+    item.taken = false;
+    this.items.set(`${x},${y}`, item);
+    this.bus?.emit('itemDropped', item);
   }
 
   count(type) {
