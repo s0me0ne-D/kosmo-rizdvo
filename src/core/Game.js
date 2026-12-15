@@ -101,7 +101,7 @@ export class Game {
         update: (dt) => {
           const cmd = this.input.consume();
           this.player.request(cmd.direction);
-          this.player.update(dt);
+          this.player.update(dt, this.input.held);
         },
         render: (alpha, frameDt) => {
           this.playerView.render(this.player, alpha, frameDt);

@@ -4,9 +4,10 @@ import { DIR_VEC, OPPOSITE } from '../input/Input.js';
 /**
  * Player rocket on the grid. Pure logic, no three.js.
  *
- * Moves from cell centre to cell centre. A turn pressed early is buffered and
- * performed at the next cell where it is possible; reversing is instant.
- * The rocket stops in front of a wall.
+ * Step movement: every key press moves the rocket exactly one cell, with a
+ * smooth glide at CONFIG.player.speed. One press made during a glide is
+ * remembered and performed right after it. Pressing into a wall only turns
+ * the rocket. Holding a key repeats steps (CONFIG.player.holdToRepeat).
  */
 export class Player {
   constructor(grid, start) {
@@ -18,9 +19,9 @@ export class Player {
   reset(start) {
     this.x = start.x; // cell the rocket is leaving (or standing on)
     this.y = start.y;
-    this.dir = null; // current movement direction, null = standing
+    this.dir = null; // direction of the current step, null = standing
     this.facing = 'up'; // last direction, for the model
-    this.next = null; // buffered turn
+    this.queued = null; // one step pressed during the current glide
     this.progress = 0; // 0..1 between (x, y) and the next cell
     this.prev = { x: this.x, y: this.y };
   }
@@ -40,57 +41,55 @@ export class Player {
     return this.grid.isWalkable(x + v.x, y + v.y);
   }
 
-  /** Queue a direction from input. */
+  /** One key press = one step. */
   request(dir) {
     if (!dir) return;
-    if (this.dir && dir === OPPOSITE[this.dir]) {
-      // Instant U-turn: the target cell becomes the cell we come from.
+    if (!this.dir) {
+      this.#startStep(dir);
+    } else if (dir === OPPOSITE[this.dir]) {
+      // Turning back mid-glide returns to the cell we came from.
       const v = DIR_VEC[this.dir];
       this.x += v.x;
       this.y += v.y;
       this.progress = 1 - this.progress;
-      this.dir = dir;
-      this.facing = dir;
-      this.next = null;
-      return;
+      this.dir = this.facing = dir;
+      this.queued = null;
+    } else {
+      this.queued = dir;
     }
-    this.next = dir;
   }
 
-  update(dt) {
+  #startStep(dir) {
+    this.facing = dir;
+    if (this.canGo(dir)) {
+      this.dir = dir;
+      this.progress = 0;
+    }
+  }
+
+  /**
+   * @param dt logic step, seconds
+   * @param held direction key currently held (for repeat), or null
+   */
+  update(dt, held = null) {
     this.prev = this.pos;
 
-    // Standing still: start moving as soon as a free direction is requested.
     if (!this.dir) {
-      if (this.next && this.canGo(this.next)) {
-        this.dir = this.facing = this.next;
-        this.next = null;
-      } else {
-        return;
-      }
+      if (held && CONFIG.player.holdToRepeat) this.#startStep(held);
+      if (!this.dir) return;
     }
 
     this.progress += this.speed * dt;
-    while (this.progress >= 1) {
-      // Arrived at the centre of the next cell.
+    if (this.progress >= 1) {
+      // Arrived at the centre of the next cell: the step is done.
       const v = DIR_VEC[this.dir];
       this.x += v.x;
       this.y += v.y;
-      this.progress -= 1;
-
-      if (this.next && this.next !== this.dir && this.canGo(this.next)) {
-        this.dir = this.facing = this.next; // buffered turn
-        this.next = null;
-      } else if (this.next === this.dir) {
-        this.next = null;
-      }
-      if (!this.canGo(this.dir)) {
-        // Wall ahead: stop exactly on the cell centre.
-        this.facing = this.dir;
-        this.dir = null;
-        this.progress = 0;
-        break;
-      }
+      this.progress = 0;
+      this.dir = null;
+      const next = this.queued ?? (CONFIG.player.holdToRepeat ? held : null);
+      this.queued = null;
+      if (next) this.#startStep(next);
     }
   }
 }

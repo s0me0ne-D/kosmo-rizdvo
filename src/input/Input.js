@@ -1,3 +1,5 @@
+import { CONFIG } from '../config.js';
+
 /** Direction commands shared by every input source (keyboard now, touch later). */
 export const DIR = Object.freeze({
   UP: 'up',
@@ -22,8 +24,29 @@ export const OPPOSITE = Object.freeze({ up: 'down', down: 'up', left: 'right', r
  */
 export class Input {
   constructor() {
-    this.direction = null; // last requested direction since the previous consume
+    this.direction = null; // last pressed direction since the previous consume
     this.fire = false;
+    this.heldStack = []; // directions currently held, most recent last
+    this.heldSince = 0;
+  }
+
+  /**
+   * Most recently pressed direction that has been held longer than
+   * CONFIG.player.repeatDelay, or null. A short tap therefore never
+   * counts as "held" and moves exactly one cell.
+   */
+  get held() {
+    const dir = this.heldStack[this.heldStack.length - 1];
+    if (!dir) return null;
+    return performance.now() - this.heldSince >= CONFIG.player.repeatDelay * 1000 ? dir : null;
+  }
+
+  setHeld(dir, down) {
+    this.heldStack = this.heldStack.filter((d) => d !== dir);
+    if (down) {
+      this.heldStack.push(dir);
+      this.heldSince = performance.now();
+    }
   }
 
   pushDirection(dir) {
@@ -46,5 +69,6 @@ export class Input {
   clear() {
     this.direction = null;
     this.fire = false;
+    this.heldStack = [];
   }
 }
