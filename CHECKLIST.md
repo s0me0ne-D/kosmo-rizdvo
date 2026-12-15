@@ -47,7 +47,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 - [x] **Step 6. Candies, baubles, score and HUD** (2026-12-15, PR #8)
   - `src/systems/Collectibles.js` (no three.js): candies `.` = 5, baubles `o` = 10, collected on entering the cell, `collect` event.
   - `src/systems/Score.js`: combo for pickups within 1 s: ×2, ×3, ×4 (`config.js`), `score` / `comboEnd` events.
-  - `src/render/CollectiblesView.js`: striped red-white candy rings and coloured baubles (InstancedMesh), slowly spinning and bobbing.
+  - `src/render/CollectiblesView.js`: striped red-white candy canes (PR #9, were rings) and coloured baubles (InstancedMesh), slowly spinning and bobbing.
   - `src/ui/Hud.js` + `hud.css`: "Життя / Раунд / Очки" pills, combo label, floating "+N" above the rocket; Rubik font with Cyrillic.
 - [ ] Step 7. Christmas tree, round win and lives
 
