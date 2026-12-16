@@ -180,4 +180,5 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 ## Stage H. Release
 
+- [x] **Share preview and icons** (2026-12-16, PR #46, Denis's request): Ukrainian title and description, Open Graph and Twitter card tags with absolute URLs, `og-image.jpg` (1200×630: the cosmonaut in a Santa hat and striped scarf among Christmas lights, with the game title), rocket favicon (`favicon.svg`, `favicon.ico` 16/32/48), `apple-touch-icon.png`, `site.webmanifest` with 192/512 icons, `theme-color`. Everything is same-origin, so the CSP is unchanged.
 - [ ] Step 22. Final check and deploy

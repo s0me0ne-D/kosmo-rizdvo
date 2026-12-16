@@ -1,0 +1,16 @@
+{
+  "name": "Космо-Різдво",
+  "short_name": "Космо-Різдво",
+  "description": "Новорічна 3D-гра: збирай подарунки та цукерки на ракеті й тікай від Сварлюка.",
+  "lang": "uk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0a1030",
+  "theme_color": "#0a1030",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
