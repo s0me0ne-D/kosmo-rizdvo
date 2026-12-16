@@ -3,7 +3,7 @@ import { ITEM } from './Collectibles.js';
 
 const BASE = {
   [ITEM.CANDY]: CONFIG.score.candy,
-  [ITEM.BAUBLE]: CONFIG.score.bauble,
+  [ITEM.GIFT]: CONFIG.score.gift,
 };
 
 /**

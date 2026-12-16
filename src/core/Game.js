@@ -142,7 +142,7 @@ export class Game {
 
     this.treeView?.dispose();
     this.treeView = new TreeView(this.renderer.scene, this.grid, this.level, bus);
-    this.treeView.reset(this.items.count(ITEM.BAUBLE));
+    this.treeView.reset(this.items.count(ITEM.GIFT));
   }
 
   set worldVisible(v) {
@@ -172,7 +172,7 @@ export class Game {
     this.playerView.snap(this.player);
     this.items.reset();
     this.itemsView.build();
-    this.treeView.reset(this.items.count(ITEM.BAUBLE));
+    this.treeView.reset(this.items.count(ITEM.GIFT));
     this.#spawnEnemies(this.roundNumber);
     this.#spawnBoss(this.roundNumber);
     this.powerUps.reset();
@@ -201,7 +201,7 @@ export class Game {
     if (this.level) for (const ev of this.enemyViews) ev.visible = this.level.visible;
   }
 
-  /** Walkable cells on the outer ring of the maze, where Svarliuk drops stolen baubles. */
+  /** Walkable cells on the outer ring of the maze, where Svarliuk drops stolen gifts. */
   #edgeCells() {
     const g = this.grid;
     const cells = [];
@@ -275,7 +275,7 @@ export class Game {
     this.player.invulnerable = CONFIG.player.invulnerableTime;
     this.playerView.snap(this.player);
     this.#resetEnemies(); // Koliuchky go back to the nest
-    // Svarliuk too (once he is out); a bauble in his sack returns to the tree.
+    // Svarliuk too (once he is out); a gift in his sack returns to the tree.
     if (this.boss?.announced && !this.boss.defeated) {
       this.boss.reset(CONFIG.boss.returnDelay);
       this.bossView.snap();
@@ -416,8 +416,8 @@ export class Game {
             this.loseLife();
             return;
           }
-          // The round is won when every bauble is on the tree (none left in Svarliuk's sack).
-          if (this.items.count(ITEM.BAUBLE) === 0 && !this.boss?.carrying) this.fsm.set(STATES.ROUND_WIN);
+          // The round is won when every gift is on the tree (none left in Svarliuk's sack).
+          if (this.items.count(ITEM.GIFT) === 0 && !this.boss?.carrying) this.fsm.set(STATES.ROUND_WIN);
         },
         render: renderWorld,
       })
@@ -517,7 +517,7 @@ export class Game {
       }
     });
 
-    bus.on('bossSteal', () => this.hud.banner('Сварлюк вкрав кульку!', 1.6));
+    bus.on('bossSteal', () => this.hud.banner('Сварлюк вкрав подарунок!', 1.6));
     bus.on('bossDefeated', () => {
       this.score.add(CONFIG.score.boss);
       this.hud.banner('Сварлюка переможено!', 2.5);

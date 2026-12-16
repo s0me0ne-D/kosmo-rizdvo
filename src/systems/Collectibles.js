@@ -2,10 +2,10 @@ import { CONFIG } from '../config.js';
 
 const { tiles } = CONFIG;
 
-export const ITEM = Object.freeze({ CANDY: 'candy', BAUBLE: 'bauble' });
+export const ITEM = Object.freeze({ CANDY: 'candy', GIFT: 'gift' });
 
 /**
- * Candies (.) and baubles (o) on the grid. Pure logic, no three.js.
+ * Candies (.) and gifts (o) on the grid. Pure logic, no three.js.
  * An item is collected when the player is on its cell; emits 'collect'.
  */
 export class Collectibles {
@@ -28,7 +28,7 @@ export class Collectibles {
       }
     };
     add(this.grid.findAll(tiles.CANDY), ITEM.CANDY);
-    add(this.grid.findAll(tiles.BAUBLE), ITEM.BAUBLE);
+    add(this.grid.findAll(tiles.GIFT), ITEM.GIFT);
     this.bus?.emit('itemsReset', this);
   }
 
@@ -46,7 +46,7 @@ export class Collectibles {
     return item;
   }
 
-  /** Put a collected item back on the field at (x, y) (the boss drops a stolen bauble). */
+  /** Put a collected item back on the field at (x, y) (the boss drops a stolen gift). */
   relocate(item, x, y) {
     const oldKey = `${item.x},${item.y}`;
     if (this.items.get(oldKey) === item) this.items.delete(oldKey);

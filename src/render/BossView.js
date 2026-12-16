@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { baubleColor } from './CollectiblesView.js';
+import { giftColor } from './CollectiblesView.js';
 import { FRIGHT_FUR } from './EnemyView.js';
+import { giftMesh, ribbonColor } from './GiftModel.js';
 
 const YAW = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 };
 const LIME = 0x9be22d;
@@ -30,7 +31,7 @@ function scarfTexture() {
 
 /**
  * Placeholder Svarliuk: a big furry lime ball with two amber eyes, a striped
- * scarf and a sack on his back (a stolen bauble peeks out of it).
+ * scarf and a sack on his back (a stolen gift peeks out of it).
  * No Santa hat. A health bar floats above his head. Display only.
  */
 export class BossView {
@@ -74,14 +75,15 @@ export class BossView {
     scarf.rotation.x = Math.PI / 2;
     scarf.position.y = -0.2 * s;
 
-    // Sack on the back; grows a bit and shows the bauble while carrying one.
+    // Sack on the back; grows a bit and shows the gift while carrying one.
     this.sack = new THREE.Group();
     const sackBody = new THREE.Mesh(new THREE.SphereGeometry(0.22 * s, 14, 10), mat(0x8a5a2b));
     sackBody.scale.set(1, 1.15, 0.9);
     const knot = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * s, 0.08 * s, 0.1 * s, 8), mat(0x6b4220));
     knot.position.y = 0.26 * s;
-    this.loot = new THREE.Mesh(new THREE.SphereGeometry(0.11 * s, 14, 10), mat(0xffffff, { roughness: 0.2, emissiveIntensity: 0.5 }));
-    this.loot.position.y = 0.3 * s;
+    this.loot = giftMesh(0xffffff, 0.2 * s);
+    this.loot.position.y = 0.32 * s;
+    this.loot.rotation.set(0.3, 0.4, 0.2);
     this.sack.add(sackBody, knot, this.loot);
     this.sack.position.set(0, 0.05 * s, -0.42 * s);
 
@@ -172,9 +174,9 @@ export class BossView {
     this.sack.scale.setScalar(b.carrying ? 1.25 : 1);
     this.loot.visible = !!b.carrying;
     if (b.carrying) {
-      const col = baubleColor(b.carrying.home.x, b.carrying.home.y);
-      this.loot.material.color.setHex(col);
-      this.loot.material.emissive.setHex(col);
+      const col = giftColor(b.carrying.home.x, b.carrying.home.y);
+      this.loot.children[0].material.color.setHex(col);
+      this.loot.children[1].material.color.setHex(ribbonColor(col));
     }
 
     // Festive spirit: he turns blue too.

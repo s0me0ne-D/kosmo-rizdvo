@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { ITEM } from '../systems/Collectibles.js';
+import { giftBoxGeometry, giftRibbonGeometry, ribbonColor } from './GiftModel.js';
 
-const BAUBLE_COLORS = [0xe8384f, 0xffc94a, 0x4fc3f7, 0xf06292, 0x9b6bff, 0x7ee081];
+const GIFT_COLORS = [0xe8384f, 0xffc94a, 0x4fc3f7, 0xf06292, 0x9b6bff, 0x7ee081];
 
-/** Stable colour for the bauble on cell (x, y); the tree uses the same one. */
-export function baubleColor(x, y) {
-  return BAUBLE_COLORS[(x * 7 + y * 3) % BAUBLE_COLORS.length];
+/** Stable colour for the gift on cell (x, y); the pile under the tree uses the same one. */
+export function giftColor(x, y) {
+  return GIFT_COLORS[(x * 7 + y * 3) % GIFT_COLORS.length];
 }
 const CANDY_Y = 0.12; // the cane stands on the snow
-const BAUBLE_Y = 0.35;
+const GIFT_Y = 0.2; // the box stands on the snow
+const GIFT_SIZE = 0.34;
 
 /** Diagonal red and white stripes that wrap around the cane. */
 export function stripeTexture() {
@@ -63,7 +65,7 @@ export function caneGeometry(s) {
 }
 
 /**
- * Candies as small striped candy canes, baubles as shiny spheres; both InstancedMesh.
+ * Candies as small striped candy canes, gifts as wrapped boxes with a ribbon; all InstancedMesh.
  * Collected items are hidden by scaling their instance to zero.
  */
 export class CollectiblesView {
@@ -86,30 +88,38 @@ export class CollectiblesView {
     this.group.clear();
     const s = this.grid.cellSize;
     const candies = this.items.list.filter((i) => i.type === ITEM.CANDY);
-    const baubles = this.items.list.filter((i) => i.type === ITEM.BAUBLE);
+    const gifts = this.items.list.filter((i) => i.type === ITEM.GIFT);
 
     this.candyMesh = new THREE.InstancedMesh(
       caneGeometry(s),
       new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.35 }),
       Math.max(candies.length, 1),
     );
-    this.baubleMesh = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.2 * s, 18, 12),
-      new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05, emissive: 0x222222 }),
-      Math.max(baubles.length, 1),
+    // Gifts: wrapped boxes and their ribbons, two instanced meshes sharing matrices.
+    this.giftMesh = new THREE.InstancedMesh(
+      giftBoxGeometry(GIFT_SIZE * s),
+      new THREE.MeshStandardMaterial({ roughness: 0.5, emissive: 0x1a1a1a }),
+      Math.max(gifts.length, 1),
     );
-    baubles.forEach((b, i) => {
-      this.baubleMesh.setColorAt(i, new THREE.Color(baubleColor(b.x, b.y)));
+    this.ribbonMesh = new THREE.InstancedMesh(
+      giftRibbonGeometry(GIFT_SIZE * s),
+      new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2 }),
+      Math.max(gifts.length, 1),
+    );
+    gifts.forEach((b, i) => {
+      const color = giftColor(b.x, b.y);
+      this.giftMesh.setColorAt(i, new THREE.Color(color));
+      this.ribbonMesh.setColorAt(i, new THREE.Color(ribbonColor(color)));
     });
     this.candyMesh.count = candies.length;
-    this.baubleMesh.count = baubles.length;
-    for (const mesh of [this.candyMesh, this.baubleMesh]) {
+    this.giftMesh.count = this.ribbonMesh.count = gifts.length;
+    for (const mesh of [this.candyMesh, this.giftMesh, this.ribbonMesh]) {
       mesh.castShadow = true;
       mesh.frustumCulled = false;
       this.group.add(mesh);
     }
     this.candies = candies;
-    this.baubles = baubles;
+    this.gifts = gifts;
     this.render(0);
   }
 
@@ -140,6 +150,8 @@ export class CollectiblesView {
   render(dt) {
     this.time += dt;
     this.#place(this.candyMesh, this.candies, CANDY_Y, 0, dt);
-    this.#place(this.baubleMesh, this.baubles, BAUBLE_Y, 0, dt);
+    this.#place(this.giftMesh, this.gifts, GIFT_Y, 0, dt);
+    this.ribbonMesh.instanceMatrix.copy(this.giftMesh.instanceMatrix);
+    this.ribbonMesh.instanceMatrix.needsUpdate = true;
   }
 }

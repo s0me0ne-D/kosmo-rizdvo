@@ -10,7 +10,7 @@ export const CONFIG = {
   tiles: {
     WALL: '#',
     CANDY: '.',
-    BAUBLE: 'o',
+    GIFT: 'o',
     TREE: 'T',
     NEST: 'N',
     PLAYER: 'P',
@@ -19,9 +19,10 @@ export const CONFIG = {
 
   colors: {
     background: 0x0a1030,
-    ground: 0xf4f8ff,
-    groundEdge: 0xcfdcf5,
-    wall: 0x8a93a8,
+    snow: 0xf4f8ff, // snow walls, drifts, the edge of the square
+    snowShade: 0xcfdcf5,
+    cobble: 0x8d8f9c, // old-town paving stones under a dusting of snow
+    lantern: 0xffd28a,
     tree: 0x1f8a5b,
     treeTrunk: 0x6b3f22,
     nest: 0x2b1f3a,
@@ -55,7 +56,7 @@ export const CONFIG = {
   },
   score: {
     candy: 5,
-    bauble: 10,
+    gift: 10,
     comboWindow: 1, // seconds between pickups to keep the combo
     comboMax: 4, // x2, x3, x4
     star: 50, // picking up a star

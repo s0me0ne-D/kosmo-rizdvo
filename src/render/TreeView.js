@@ -1,14 +1,19 @@
 import * as THREE from 'three';
-import { baubleColor } from './CollectiblesView.js';
+import { giftColor } from './CollectiblesView.js';
+import { giftMesh } from './GiftModel.js';
 import { ITEM } from '../systems/Collectibles.js';
 
-const FLIGHT_TIME = 0.75; // seconds for a bauble to fly to the tree
+const FLIGHT_TIME = 0.75; // seconds for a gift to fly to the tree
 const ARC_HEIGHT = 2.2; // how high the flight arc goes
-const ORNAMENT_R = 0.075;
+const PILE_SIZE = 0.2; // gift size in the pile under the tree
+const FIELD_SIZE = 0.34; // gift size on the field (CollectiblesView)
+const PER_RING = 7; // gifts per layer of the pile
+const LIGHT_COLORS = [0xe8384f, 0xffc94a, 0x4fc3f7, 0xf06292, 0x7ee081];
 
 /**
- * Shows round progress on the Christmas tree: every collected bauble flies to
- * the tree in an arc and hangs there; the tree glows brighter as it fills up.
+ * Shows round progress at the Christmas tree: every collected gift flies to
+ * the tree in an arc and lands in a pile under it; the tree, its little
+ * lights and the star glow brighter as the pile grows.
  * Listens to 'collect'; never changes game logic.
  */
 export class TreeView {
@@ -18,8 +23,21 @@ export class TreeView {
     this.tree = level.getObjectByName('tree');
     this.cone = this.tree?.children.find((c) => c.geometry?.type === 'ConeGeometry');
     this.flights = [];
-    this.ornaments = new THREE.Group();
-    this.tree?.add(this.ornaments);
+    this.pile = new THREE.Group(); // the gift pile
+    this.tree?.add(this.pile);
+
+    // Little round lights on the branches; they light up with progress.
+    this.lights = [];
+    for (let i = 0; i < 14; i++) {
+      const color = LIGHT_COLORS[i % LIGHT_COLORS.length];
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.045, 10, 8),
+        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.05, roughness: 0.3 }),
+      );
+      bulb.position.copy(this.#onCone(i, 14));
+      this.lights.push(bulb);
+      this.tree?.add(bulb);
+    }
 
     // Warm light and a star on top that grow with progress.
     this.light = new THREE.PointLight(0xffc94a, 0, 4, 1.5);
@@ -35,12 +53,11 @@ export class TreeView {
       this.cone.material.emissiveIntensity = 0;
     }
 
-    this.geo = new THREE.SphereGeometry(ORNAMENT_R, 12, 8);
     const subs = [
       bus.on('collect', (item) => {
-        if (item.type === ITEM.BAUBLE) this.launch(item);
+        if (item.type === ITEM.GIFT) this.launch(item);
       }),
-      // Svarliuk takes a bauble off the tree, or drops it back after a hit.
+      // Svarliuk takes a gift off the tree, or drops it back after a hit.
       bus.on('bossSteal', (item) => this.remove(item)),
       bus.on('bossReturn', ({ item, x, y }) => this.launch(item, { x, y })),
     ];
@@ -48,13 +65,13 @@ export class TreeView {
     this.time = 0;
   }
 
-  /** Clear ornaments for a new round; total = number of baubles on the map. */
+  /** Clear the pile for a new round; total = number of gifts on the map. */
   reset(total) {
     this.total = Math.max(total, 1);
     this.delivered = 0;
     for (const f of this.flights) this.scene.remove(f.mesh);
     this.flights = [];
-    this.ornaments.clear();
+    this.pile.clear();
     this.#applyGlow();
   }
 
@@ -62,9 +79,8 @@ export class TreeView {
     this.unsub();
   }
 
-  /** Ornament spot number i on the cone surface (local to the tree). */
-  #slot(i) {
-    const n = this.total;
+  /** Spot number i of n on the cone surface (local to the tree). */
+  #onCone(i, n) {
     const h = 0.45 + ((i + 0.5) / n) * 1.15; // from the lower branches up
     const coneBase = 0.3;
     const coneH = 1.5;
@@ -73,34 +89,41 @@ export class TreeView {
     return new THREE.Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
   }
 
-  /** Lowest slot not used by a hanging or flying ornament. */
+  /** Spot number i in the gift pile around the trunk (local to the tree). */
+  #slot(i) {
+    const layer = Math.floor(i / PER_RING);
+    const k = i % PER_RING;
+    const a = (k / PER_RING) * Math.PI * 2 + layer * 0.45;
+    const r = 0.3 - layer * 0.05;
+    return new THREE.Vector3(Math.cos(a) * r, PILE_SIZE * 0.42 + layer * PILE_SIZE * 0.85, Math.sin(a) * r);
+  }
+
+  /** Lowest slot not used by a piled or flying gift. */
   #freeSlot() {
-    const used = new Set([...this.ornaments.children, ...this.flights.map((f) => f.mesh)].map((m) => m.userData.slot));
+    const used = new Set([...this.pile.children, ...this.flights.map((f) => f.mesh)].map((m) => m.userData.slot));
     let i = 0;
     while (used.has(i)) i++;
     return i;
   }
 
-  /** Fly a bauble to the tree from its cell (or from `fromCell`). */
+  /** Fly a gift to the tree from its cell (or from `fromCell`). */
   launch(item, fromCell = item) {
     if (!this.tree) return;
     const from = this.grid.toWorld(fromCell.x, fromCell.y);
-    const color = baubleColor(item.home.x, item.home.y);
-    const mesh = new THREE.Mesh(
-      this.geo,
-      new THREE.MeshStandardMaterial({ color, roughness: 0.2, emissive: color, emissiveIntensity: 0.4 }),
-    );
-    mesh.scale.setScalar(2.5);
+    const color = giftColor(item.home.x, item.home.y);
+    const mesh = giftMesh(color, PILE_SIZE);
+    mesh.rotation.y = Math.random() * Math.PI;
+    mesh.scale.setScalar(FIELD_SIZE / PILE_SIZE);
     const slotIndex = this.#freeSlot();
     mesh.userData = { slot: slotIndex, item: item.index };
     const slot = this.#slot(slotIndex);
     const to = slot.clone().add(this.tree.position);
-    mesh.position.set(from.x, 0.35, from.z);
+    mesh.position.set(from.x, 0.2, from.z);
     this.scene.add(mesh);
     this.flights.push({ mesh, from: mesh.position.clone(), to, slot, t: 0 });
   }
 
-  /** Take the ornament of `item` off the tree (stolen by the boss). */
+  /** Take the gift of `item` from the pile (stolen by the boss). */
   remove(item) {
     const flight = this.flights.findIndex((f) => f.mesh.userData.item === item.index);
     if (flight >= 0) {
@@ -108,9 +131,9 @@ export class TreeView {
       this.flights.splice(flight, 1);
       return;
     }
-    const mesh = this.ornaments.children.find((m) => m.userData.item === item.index);
+    const mesh = this.pile.children.find((m) => m.userData.item === item.index);
     if (!mesh) return;
-    this.ornaments.remove(mesh);
+    this.pile.remove(mesh);
     this.delivered--;
     this.#applyGlow();
   }
@@ -119,8 +142,7 @@ export class TreeView {
     this.scene.remove(f.mesh);
     f.mesh.position.copy(f.slot);
     f.mesh.scale.setScalar(1);
-    f.mesh.material.emissiveIntensity = 0.6;
-    this.ornaments.add(f.mesh);
+    this.pile.add(f.mesh);
     this.delivered++;
     this.#applyGlow();
   }
@@ -130,6 +152,7 @@ export class TreeView {
     this.light.intensity = p * 6;
     if (this.cone) this.cone.material.emissiveIntensity = p * 0.6;
     this.star.material.emissiveIntensity = 0.1 + p * 2.5;
+    for (const b of this.lights) b.material.emissiveIntensity = 0.05 + p * 1.6;
   }
 
   get progress() {
@@ -145,7 +168,7 @@ export class TreeView {
       const e = t * t * (3 - 2 * t); // ease in-out
       f.mesh.position.lerpVectors(f.from, f.to, e);
       f.mesh.position.y += Math.sin(Math.PI * t) * ARC_HEIGHT;
-      f.mesh.scale.setScalar(2.5 - 1.5 * e);
+      f.mesh.scale.setScalar(FIELD_SIZE / PILE_SIZE + (1 - FIELD_SIZE / PILE_SIZE) * e);
       if (t >= 1) {
         this.flights.splice(i, 1);
         this.#land(f);
@@ -154,5 +177,9 @@ export class TreeView {
     this.star.rotation.y += dt * 1.5;
     // Gentle twinkle once the tree is lit.
     this.light.intensity = this.progress * (6 + Math.sin(this.time * 4) * 0.8);
+    // The branch lights twinkle one after another once they are on.
+    this.lights.forEach((b, i) => {
+      b.material.emissiveIntensity = 0.05 + this.progress * (1.3 + Math.sin(this.time * 3 + i * 1.7) * 0.5);
+    });
   }
 }
