@@ -25,7 +25,7 @@ import { EnemyView } from '../render/EnemyView.js';
 import { Enemy } from '../entities/Enemy.js';
 import { Boss, bossHealth } from '../entities/Boss.js';
 import { BossView } from '../render/BossView.js';
-import { touchingEnemy } from '../systems/Collisions.js';
+import { touchingEnemies } from '../systems/Collisions.js';
 import { PowerUps, POWER } from '../systems/PowerUps.js';
 import { StarView } from '../render/StarView.js';
 import { Projectile } from '../entities/Projectile.js';
@@ -379,6 +379,11 @@ export class Game {
     this.projectiles = this.projectiles.filter((pr) => pr.alive);
   }
 
+  /** Every gift is on the tree (none left on the field or in Svarliuk's sack). */
+  #roundCleared() {
+    return this.items.count(ITEM.GIFT) === 0 && !this.boss?.carrying;
+  }
+
   /** Festive spirit: the rocket knocks a frightened enemy (200, 400, 800… points). */
   #knock(e) {
     const sp = CONFIG.powerUps.spirit;
@@ -471,20 +476,28 @@ export class Game {
             items: this.items,
             blocked: (x, y) => x === this.nestCell.x && y === this.nestCell.y,
           });
+          // A star taken this step works at once (a spirit star frightens the
+          // enemy that touches the rocket in the same step).
+          this.#applyPowerUps();
+          // The last gift wins the round even if an enemy touches the rocket in the same step.
+          if (this.#roundCleared()) return this.fsm.set(STATES.ROUND_WIN);
           this.phases.update(dt);
           this.#updateProjectiles(dt);
           const actors = this.actors;
           const ctx = { grid: this.grid, player: this.player, phase: this.phases.phase, enemies: actors, items: this.items };
           for (const e of actors) e.update(dt, ctx);
-          const touched = touchingEnemy(this.player, actors);
-          if (touched?.frightened) this.#knock(touched);
-          else if (touched && this.player.invulnerable <= 0) {
-            bus.emit('hit', touched);
+          // Several enemies can reach the rocket in one step: every frightened one is
+          // knocked, and any other one costs a life.
+          const touched = touchingEnemies(this.player, actors);
+          for (const e of touched) if (e.frightened) this.#knock(e);
+          const hit = touched.find((e) => !e.harmless); // knocked ones are back in the nest or stunned
+          if (hit && this.player.invulnerable <= 0) {
+            bus.emit('hit', hit);
             this.loseLife();
             return;
           }
           // The round is won when every gift is on the tree (none left in Svarliuk's sack).
-          if (this.items.count(ITEM.GIFT) === 0 && !this.boss?.carrying) this.fsm.set(STATES.ROUND_WIN);
+          if (this.#roundCleared()) this.fsm.set(STATES.ROUND_WIN);
         },
         render: renderWorld,
       })

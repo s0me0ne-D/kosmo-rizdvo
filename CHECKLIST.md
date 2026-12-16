@@ -146,6 +146,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - Records: local top 10 of this device (`src/systems/Records.js`, localStorage); the world table comes in step 17.
   - "Як грати" opens the snow page with the rules (the one with Svarliuk's legs); "← До меню" brings the menu back (PR #37). Follow-up (PR #43, Denis): from the menu the camera goes straight to the rules page; the fly-around winds down during the slide instead of first returning to the game view.
   - Follow-up (PR #44, Denis): candies pulled by the magnet drop back to their cells when the rocket is hit (they used to keep following it); the hidden mobile-only joystick toggle no longer shows as an empty button in desktop settings.
+  - Follow-up (PR #45, Denis): same-step collisions. The last gift wins the round even if an enemy touches the rocket in that step; a star taken in a step works at once (a spirit star frightens the enemy that touches the rocket then); several enemies touching at once: every frightened one is knocked and any other one costs a life.
   - Settings: sound on/off and, on touch screens, the D-pad; both stay in sync with the corner buttons.
   - Pause: "Продовжити", "Заново", "В меню". Game over: score, round, personal record or "Новий рекорд!", "Ще раз", "В меню", and an empty slot for the name field (step 17).
   - Screens cross-fade; arrows/WASD move the focus, Enter presses, Esc goes back (or resumes from pause); taps work everywhere.

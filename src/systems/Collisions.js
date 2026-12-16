@@ -6,13 +6,13 @@ import { CONFIG } from '../config.js';
  * CONFIG.enemies.hitDistance cells (or the enemy's own hitDistance).
  * Game decides what it means: a lost life, or a knock during Festive spirit.
  */
-/** First enemy touching the player (frightened ones too), ignoring invulnerability. */
-export function touchingEnemy(player, enemies) {
+
+/** Every enemy touching the rocket this step (several can reach it at once). */
+export function touchingEnemies(player, enemies) {
   const p = player.pos;
-  for (const e of enemies) {
-    if (e.harmless) continue;
+  return enemies.filter((e) => {
+    if (e.harmless) return false;
     const q = e.pos;
-    if (Math.hypot(p.x - q.x, p.y - q.y) < (e.hitDistance ?? CONFIG.enemies.hitDistance)) return e;
-  }
-  return null;
+    return Math.hypot(p.x - q.x, p.y - q.y) < (e.hitDistance ?? CONFIG.enemies.hitDistance);
+  });
 }
