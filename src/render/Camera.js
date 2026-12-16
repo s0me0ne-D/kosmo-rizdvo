@@ -14,6 +14,10 @@ export const CAMERA_DISTANCE = 80;
 const PADDING = 1.02;
 // Height above the ground that must stay in frame (trees, characters).
 const CONTENT_HEIGHT = 1.2;
+// Main menu: the view slowly circles the board, pulled back a little so the
+// corners stay in frame when the board is seen diagonally.
+const ORBIT_SPEED = 0.12; // radians per second
+const ORBIT_ZOOM = 0.22;
 
 /**
  * Perspective camera that always fits the whole board, on landscape and
@@ -42,12 +46,20 @@ export class Camera {
     // Screen pixels kept free of the board at the top and bottom
     // (HUD, on-screen touch controls).
     this.insets = { top: 0, bottom: 0 };
+    // Menu fly-around: angle around the board and how much of it is applied (0..1).
+    this.orbit = { on: false, angle: 0, blend: 0, done: null };
     this.#place();
   }
 
   #place() {
-    const look = this.target.clone().add(this.center).add(this.offset);
-    this.persp.position.copy(look).addScaledVector(this.dir, this.distance);
+    const { angle, blend } = this.orbit;
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const d = this.dir;
+    const dir = new THREE.Vector3(d.x * c + d.z * s, d.y, -d.x * s + d.z * c);
+    // While circling, look at the middle of the board rather than the fitted point.
+    const look = this.target.clone().addScaledVector(this.center, 1 - blend).add(this.offset);
+    this.persp.position.copy(look).addScaledVector(dir, this.distance * (1 + ORBIT_ZOOM * blend));
     this.persp.lookAt(look);
     this.persp.updateMatrixWorld();
     this.ortho.position.copy(look).addScaledVector(this.dir, CAMERA_DISTANCE);
@@ -74,7 +86,10 @@ export class Camera {
     // Projection is not linear in the distance, so close in on the fit in a few passes.
     const v = new THREE.Vector3();
     const saved = this.offset.clone();
+    const orbit = { ...this.orbit };
     this.offset.set(0, 0, 0);
+    this.orbit.angle = 0;
+    this.orbit.blend = 0;
     for (let pass = 0; pass < 8; pass++) {
       this.#place();
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -99,6 +114,7 @@ export class Camera {
       this.distance *= scale;
     }
     this.offset.copy(saved);
+    Object.assign(this.orbit, orbit);
     this.#place();
 
     // The orthographic twin: same scale at the point looked at.
@@ -140,7 +156,47 @@ export class Camera {
     this.pan = { from: this.offset.clone(), to: offset.clone(), time: 0, duration, done };
   }
 
+  /** Main menu: start slowly circling the board. */
+  startOrbit() {
+    this.orbit.on = true;
+    this.orbit.done = null;
+  }
+
+  /** Glide back to the game view; `done` runs once it is there. */
+  stopOrbit(done = null) {
+    const o = this.orbit;
+    o.on = false;
+    if (o.blend === 0 && o.angle === 0) done?.();
+    else o.done = done;
+  }
+
+  #updateOrbit(dt) {
+    const o = this.orbit;
+    if (o.on) {
+      o.angle += ORBIT_SPEED * dt;
+      if (o.angle > Math.PI) o.angle -= 2 * Math.PI; // keep it within ±π: the way back is short
+      o.blend = Math.min(1, o.blend + dt / 2);
+    } else if (o.blend > 0 || o.angle !== 0) {
+      const k = 1 - Math.exp(-dt * 6);
+      o.angle -= o.angle * k;
+      o.blend -= o.blend * k;
+      if (Math.abs(o.angle) < 0.003 && o.blend < 0.003) {
+        o.angle = 0;
+        o.blend = 0;
+        const done = o.done;
+        o.done = null;
+        this.#place();
+        done?.();
+        return;
+      }
+    } else {
+      return;
+    }
+    this.#place();
+  }
+
   update(dt) {
+    this.#updateOrbit(dt);
     if (this.pan) {
       const p = this.pan;
       p.time += dt;

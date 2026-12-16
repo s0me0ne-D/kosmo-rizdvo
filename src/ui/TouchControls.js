@@ -20,11 +20,7 @@ export class TouchControls {
     this.shots = 0;
 
     this.pause = this.#button('touch-btn touch-pause', '❚❚', 'Пауза', onPause);
-    this.toggle = this.#button('touch-btn touch-toggle', '✥', 'Джойстик', () => {
-      this.joystick.enabled = !this.joystick.enabled;
-      this.#refresh();
-      this.onLayout();
-    });
+    this.toggle = this.#button('touch-btn touch-toggle', '✥', 'Джойстик', () => this.toggleDpad());
     this.fire = this.#button('touch-fire hidden', '', 'Вогонь', () => {}, (e) => {
       e.preventDefault();
       input.pushFire();
@@ -53,6 +49,18 @@ export class TouchControls {
       onClick();
     });
     return b;
+  }
+
+  /** Is the D-pad switched on (kept in localStorage)? */
+  get dpad() {
+    return this.joystick.enabled;
+  }
+
+  /** D-pad on/off, from the corner switch or the settings screen. */
+  toggleDpad() {
+    this.joystick.enabled = !this.joystick.enabled;
+    this.#refresh();
+    this.onLayout();
   }
 
   /** The D-pad and the buttons are there only during play. */
