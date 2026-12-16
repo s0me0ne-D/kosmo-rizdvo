@@ -22,6 +22,8 @@ import { BossView } from '../render/BossView.js';
 import { touchingEnemy } from '../systems/Collisions.js';
 import { PowerUps, POWER } from '../systems/PowerUps.js';
 import { StarView } from '../render/StarView.js';
+import { Projectile } from '../entities/Projectile.js';
+import { ProjectilesView } from '../render/ProjectilesView.js';
 import { EnemyPhases, SPAWN_ORDER, cornerCells } from '../systems/AI.js';
 import { DebugTargets } from '../render/DebugTargets.js';
 import { ITEM } from '../systems/Collectibles.js';
@@ -128,6 +130,9 @@ export class Game {
     this.starView?.dispose(this.renderer.scene);
     this.starView = new StarView(this.renderer.scene, this.grid, this.powerUps);
     this.itemsView.magnetTarget = () => this.playerView.root.position;
+    this.projectiles = [];
+    this.projectilesView?.dispose();
+    this.projectilesView = new ProjectilesView(this.renderer.scene, this.grid);
 
     this.treeView?.dispose();
     this.treeView = new TreeView(this.renderer.scene, this.grid, this.level, bus);
@@ -141,6 +146,7 @@ export class Game {
     for (const ev of this.enemyViews) ev.visible = v;
     if (this.bossView) this.bossView.visible = v;
     this.starView.visible = v;
+    this.projectilesView.visible = v;
     this.hud.visible = v;
   }
 
@@ -164,6 +170,7 @@ export class Game {
     this.#spawnEnemies(this.roundNumber);
     this.#spawnBoss(this.roundNumber);
     this.powerUps.reset();
+    this.projectiles = [];
     this.phases.reset();
     this.hud.setRound(this.roundNumber);
     this.hud.hideBanner();
@@ -281,6 +288,36 @@ export class Game {
     }
   }
 
+  /** Launcher: fire a candy-cane rocket the way the rocket faces (if a shot is left and the way is open). */
+  #fire() {
+    const p = this.player;
+    if (!this.powerUps.shots) return;
+    if (!p.moving && !p.canGo(p.facing)) return; // facing a wall: keep the shot
+    this.powerUps.useShot();
+    const speed = CONFIG.player.speed * CONFIG.powerUps.launcher.speedFactor;
+    this.projectiles.push(new Projectile(this.grid, p.pos, p.facing, speed));
+    bus.emit('shoot', { dir: p.facing });
+  }
+
+  /** Move projectiles; a hit stuns a Koliuchka (it then vanishes for a while) or costs Svarliuk 1 health. */
+  #updateProjectiles(dt) {
+    const l = CONFIG.powerUps.launcher;
+    for (const pr of this.projectiles) {
+      pr.update(dt);
+      const e = pr.hitTest(this.actors);
+      if (!e) continue;
+      pr.alive = false;
+      if (e === this.boss) {
+        e.hit();
+      } else {
+        e.knockOut(l.stunTime, l.returnAfter);
+        this.score.add(l.hitPoints);
+      }
+      bus.emit('enemyHit', { enemy: e });
+    }
+    this.projectiles = this.projectiles.filter((pr) => pr.alive);
+  }
+
   /** Festive spirit: the rocket knocks a frightened enemy (200, 400, 800… points). */
   #knock(e) {
     const sp = CONFIG.powerUps.spirit;
@@ -314,7 +351,8 @@ export class Game {
       this.playerView.power = this.powerUps.type;
       this.playerView.render(this.player, alpha, frameDt);
       this.starView.render(frameDt);
-      this.hud.setPower(this.powerUps.type, this.powerUps.remaining);
+      this.hud.setPower(this.powerUps.type, this.powerUps.remaining, this.powerUps.shots);
+      this.projectilesView.render(this.projectiles, alpha, frameDt);
       this.itemsView.render(frameDt);
       this.treeView.render(frameDt);
       // Koliuchky waiting in the nest sit side by side instead of in one spot.
@@ -347,6 +385,7 @@ export class Game {
           const cmd = this.input.consume();
           this.#applyPowerUps();
           this.player.request(cmd.direction);
+          if (cmd.fire) this.#fire();
           this.player.update(dt, this.input.held);
           this.score.update(dt);
           this.items.collectAt(this.player.x, this.player.y);
@@ -360,6 +399,7 @@ export class Game {
             blocked: (x, y) => x === this.nestCell.x && y === this.nestCell.y,
           });
           this.phases.update(dt);
+          this.#updateProjectiles(dt);
           const actors = this.actors;
           const ctx = { grid: this.grid, player: this.player, phase: this.phases.phase, enemies: actors, items: this.items };
           for (const e of actors) e.update(dt, ctx);
@@ -435,8 +475,8 @@ export class Game {
       if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause();
       // DEV only: show where each Koliuchka is heading.
       if (import.meta.env.DEV && e.code === 'KeyG') this.debugTargets?.toggle();
-      // DEV only until rockets exist (step 12): one hit on Svarliuk.
-      if (import.meta.env.DEV && e.code === 'KeyB' && this.fsm.is(STATES.PLAYING)) this.boss?.hit();
+      // DEV only: the launcher right away.
+      if (import.meta.env.DEV && e.code === 'KeyL' && this.fsm.is(STATES.PLAYING)) this.powerUps.activate(POWER.LAUNCHER);
       // DEV only: a star appears right away.
       if (import.meta.env.DEV && e.code === 'KeyX' && this.fsm.is(STATES.PLAYING) && !this.powerUps.star) this.powerUps.timer = 0;
     });

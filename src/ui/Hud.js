@@ -7,6 +7,7 @@ export const POWER_INFO = {
   turbo: { icon: '🚀', label: 'Турбо-двигун' },
   spirit: { icon: '✨', label: 'Святковий дух' },
   magnet: { icon: '🧲', label: 'Магніт' },
+  launcher: { icon: '🍬', label: 'Ракетниця' },
 };
 
 export class Hud {
@@ -91,16 +92,18 @@ export class Hud {
     this.floatText(`+${points}`, combo > 1);
   }
 
-  /** Show the active power-up (or hide with type null); remaining 1 → 0. */
-  setPower(type, remaining = 0) {
-    if (type !== this.powerType) {
+  /** Show the active power-up (or hide with type null); remaining 1 → 0; shots for the launcher. */
+  setPower(type, remaining = 0, shots = 0) {
+    if (type !== this.powerType || shots !== this.powerShots) {
       this.powerType = type;
+      this.powerShots = shots;
       const info = POWER_INFO[type];
       this.power.classList.toggle('on', !!info);
       this.power.dataset.type = type ?? '';
       if (info) {
         this.powerIcon.textContent = info.icon;
-        this.powerLabel.textContent = info.label;
+        // The launcher also shows the shots left.
+        this.powerLabel.textContent = shots ? `${info.label} ×${shots}` : info.label;
       }
     }
     if (type) this.powerRing.style.setProperty('--p', remaining.toFixed(3));

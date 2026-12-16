@@ -89,6 +89,15 @@ export const CONFIG = {
       blinkTime: 2, // frightened enemies blink during the last seconds
     },
     magnet: { time: 8, radius: 2, pullTime: 0.25 }, // radius in cells; pullTime = seconds to fly to the rocket
+    launcher: {
+      time: 10, // the launcher lasts 10 s or 3 shots, whichever ends first
+      shots: 3,
+      speedFactor: 3, // projectile speed = player speed × 3
+      hitDistance: 0.5, // cells between projectile and enemy centres
+      stunTime: 3, // a hit Koliuchka is stunned, then vanishes…
+      returnAfter: 8, // …and is back out of the nest this many seconds after the hit
+      hitPoints: 100, // points for hitting a Koliuchka (the boss gives 1000 when defeated)
+    },
   },
   boss: {
     health: 3, // hits to defeat Svarliuk in cycle 1

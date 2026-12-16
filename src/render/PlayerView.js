@@ -76,6 +76,22 @@ export class PlayerView {
     this.magnetRing.rotation.x = Math.PI / 2;
     this.magnetRing.visible = false;
     this.root.add(this.magnetRing);
+    // Launcher power-up: a small striped tube on top of the hull.
+    this.launcher = new THREE.Group();
+    const tube = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05 * s, 0.05 * s, 0.32 * s, 10),
+      new THREE.MeshStandardMaterial({ color: 0xe8384f, roughness: 0.4 }),
+    );
+    tube.rotation.x = Math.PI / 2;
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(0.055 * s, 0.015 * s, 6, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }),
+    );
+    band.position.z = 0.08 * s;
+    this.launcher.add(tube, band);
+    this.launcher.position.set(0, 0.2 * s, 0.02 * s);
+    this.launcher.visible = false;
+    this.body.add(this.launcher);
     this.power = null; // active power-up type, set by Game
     this.body.traverse((o) => {
       if (o.isMesh && o !== this.flame) o.castShadow = true;
@@ -133,6 +149,7 @@ export class PlayerView {
     this.flame.position.z = this.flameZ - (turbo ? 0.1 : 0);
     this.flame.material.color.setHex(turbo ? 0x6fd3ff : colors.rocketFlame);
 
+    this.launcher.visible = this.power === 'launcher';
     this.magnetRing.visible = this.power === 'magnet';
     if (this.magnetRing.visible) {
       const pulse = 1 + Math.sin(this.time * 6) * 0.12;
