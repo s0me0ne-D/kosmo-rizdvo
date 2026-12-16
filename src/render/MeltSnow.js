@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 
 export const MAX_DEPTH = 0.32; // how deep the snow can melt (world units)
-const WET = new THREE.Color(0xf6df84); // yellow of the melted snow
-const DEEP = new THREE.Color(0xd9a93e); // darker, wet bottom of the hole
+// Vertex colours multiply the bluish snow picture, so they go above 1 in red
+// and green to come out as a light lemon on screen instead of a murky green.
+const WET = new THREE.Color(1.22, 1.12, 0.62); // pale lemon tint of the melted snow
+const DEEP = new THREE.Color(1.3, 1.16, 0.5); // a touch more lemon at the bottom, never dark
 const STEAM = 40;
 
 /** Soft white puff for the steam. */

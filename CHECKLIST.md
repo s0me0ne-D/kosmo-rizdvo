@@ -111,6 +111,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - The rules are laid out like a sign in the snow: a title between two snowflakes, a dotted divider with a star, and one row per rule with an icon (arrow keys, gift, Koliuchka, hat, star, space bar), a bold heading and the text, plus a playful footer.
   - Every letter and icon is engraved: a shaded groove with an inner shadow along the upper edge and a bright rim of packed snow along the lower edge; coloured icons get a faint tint (`render/SnowWriting.js`).
   - The snow melts as soon as the stream lands (an instant first hollow, then it keeps spreading); the stream reaches the snow faster. On narrow screens the legs stand half off the screen to give the rules more room.
+  - Follow-up (PR #26): the melted snow and the stream are a pale, light lemon now, never dark or murky (Denis: the old colour looked a bit gross).
 - [x] **New look for Svarliuk on the board** (2026-12-16, PR #24, Denis's request)
   - He runs on his legs instead of hovering: legs and arms swing with each step, a small bounce, he leans into the run (more while dashing).
   - Outfit: a red Christmas hat with a long floppy tip, a wide fluffy white band and a fluffy pompom (Denis's reference), a cranberry puffer jacket with a white fluffy hem and golden buttons, the striped scarf, and red Christmas boots with white cuffs. Furry lime head with tufty ears, hands and legs (shell fur, shared with the info page in `Fur.js`).
