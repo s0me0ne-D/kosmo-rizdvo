@@ -69,6 +69,29 @@ export function chooseDirection(grid, x, y, currentDir, target, rand = Math.rand
   return best;
 }
 
+/**
+ * Direction that takes a frightened enemy furthest from `from` (the player),
+ * by maze distance. Same 180° and blocking rules as chooseDirection.
+ */
+export function chooseFleeDirection(grid, x, y, currentDir, from, isBlocked = null) {
+  let options = openDirections(grid, x, y);
+  if (isBlocked) options = options.filter((d) => !isBlocked(x + DIR_VEC[d].x, y + DIR_VEC[d].y));
+  if (options.length === 0) return null;
+  if (currentDir && options.length > 1) options = options.filter((d) => d !== OPPOSITE[currentDir]);
+  const dist = bfsDistances(grid, from);
+  let best = options[0];
+  let bestD = -1;
+  for (const d of options) {
+    const v = DIR_VEC[d];
+    const dd = dist[y + v.y][x + v.x];
+    if (dd > bestD) {
+      bestD = dd;
+      best = d;
+    }
+  }
+  return best;
+}
+
 /** Walkable cell nearest (by BFS) to a grid corner, used as a scatter home. */
 export function cornerCells(grid) {
   const corners = [

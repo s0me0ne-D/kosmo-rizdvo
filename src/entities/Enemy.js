@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
-import { DIR_VEC } from '../input/Input.js';
-import { chooseDirection, targetFor, ENEMY_TYPES } from '../systems/AI.js';
+import { DIR_VEC, OPPOSITE } from '../input/Input.js';
+import { chooseDirection, chooseFleeDirection, targetFor, ENEMY_TYPES } from '../systems/AI.js';
 
 /**
  * Koliuchka (enemy) on the grid. Pure logic, no three.js.
@@ -33,6 +33,23 @@ export class Enemy {
     this.progress = 0;
     this.wait = delay;
     this.prev = { x: this.x, y: this.y };
+    this.frightened = false; // "Festive spirit" power-up: flees and can be knocked
+    this.recovered = false; // already knocked during the current spirit
+    this.speedFactor = 1;
+  }
+
+  /** Start or stop fleeing; on start it turns back at once. */
+  setFrightened(on) {
+    if (on === this.frightened) return;
+    this.frightened = on;
+    this.speedFactor = on ? CONFIG.powerUps.spirit.enemySpeedFactor : 1;
+    if (on && this.dir && !this.inNest) {
+      const v = DIR_VEC[this.dir];
+      this.x += v.x;
+      this.y += v.y;
+      this.progress = 1 - this.progress;
+      this.dir = this.facing = OPPOSITE[this.dir];
+    }
   }
 
   get pos() {
@@ -76,6 +93,11 @@ export class Enemy {
   }
 
   #plan(ctx, currentDir) {
+    if (this.frightened) {
+      this.target = null;
+      const from = { x: ctx.player.x, y: ctx.player.y };
+      return chooseFleeDirection(this.grid, this.x, this.y, currentDir, from, this.#blockedBy(ctx));
+    }
     this.target = this.pickTarget(ctx);
     return chooseDirection(this.grid, this.x, this.y, currentDir, this.target, Math.random, this.#blockedBy(ctx));
   }
@@ -95,7 +117,7 @@ export class Enemy {
       if (!this.dir) return;
       this.facing = this.dir;
     }
-    this.progress += this.speed * dt;
+    this.progress += this.speed * this.speedFactor * dt;
     while (this.progress >= 1) {
       const v = DIR_VEC[this.dir];
       this.x += v.x;

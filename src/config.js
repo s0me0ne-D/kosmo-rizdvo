@@ -53,7 +53,7 @@ export const CONFIG = {
     bauble: 10,
     comboWindow: 1, // seconds between pickups to keep the combo
     comboMax: 4, // x2, x3, x4
-    star: 50, // later: step 11
+    star: 50, // picking up a star
     boss: 1000, // for defeating Svarliuk
   },
   enemies: {
@@ -72,6 +72,23 @@ export const CONFIG = {
     wandererChaseRange: 5, // the wanderer only chases when this close (maze steps)
     // Enemies per round: index = round - 1, the last value repeats.
     countByRound: [2, 3, 3, 4],
+  },
+  powerUps: {
+    starEveryMin: 20, // seconds between stars (random in min..max)
+    starEveryMax: 25,
+    starLifetime: 10, // a star disappears after this many seconds…
+    starBlinkTime: 3, // …blinking during the last ones
+    starMinDistance: 3, // maze steps from the player
+    turbo: { time: 6, speedFactor: 1.6 },
+    spirit: {
+      time: 7,
+      enemySpeedFactor: 0.6, // frightened enemies are slower
+      knockPoints: 200, // first knock; doubles for each next one (200, 400, 800…)
+      knockPointsMax: 1600,
+      respawnDelay: 4, // seconds a knocked Koliuchka stays in the nest
+      blinkTime: 2, // frightened enemies blink during the last seconds
+    },
+    magnet: { time: 8, radius: 2, pullTime: 0.25 }, // radius in cells; pullTime = seconds to fly to the rocket
   },
   boss: {
     health: 3, // hits to defeat Svarliuk in cycle 1

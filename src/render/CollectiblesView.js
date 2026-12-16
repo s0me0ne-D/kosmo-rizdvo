@@ -122,6 +122,12 @@ export class CollectiblesView {
       const p = this.grid.toWorld(item.x, item.y);
       const phase = item.x * 0.7 + item.y * 1.3;
       this.v.set(p.x, y + Math.sin(this.time * 2 + phase) * 0.04, p.z);
+      // Magnet: the item flies towards the rocket (pull 0 → 1).
+      const to = item.pull > 0 && !item.taken ? this.magnetTarget?.() : null;
+      if (to) {
+        const t = item.pull * item.pull;
+        this.v.set(p.x + (to.x - p.x) * t, this.v.y + (to.y - this.v.y) * t, p.z + (to.z - p.z) * t);
+      }
       this.e.set(spinX, this.time * 1.2 + phase, 0);
       this.q.setFromEuler(this.e);
       this.sc.setScalar(item.taken ? 0 : 1);

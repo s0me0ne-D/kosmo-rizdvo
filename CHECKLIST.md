@@ -79,7 +79,13 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 ## Stage D. Power-ups and rockets
 
-- [ ] Step 11. Stars and three power-ups
+- [x] **Step 11. Stars and three power-ups** (2026-12-16, PR #16)
+  - `src/systems/PowerUps.js`: a star every 20–25 s on a random cell at least 3 maze steps from the rocket (never in the nest); it vanishes after 10 s, blinking for the last 3 s. Pickup = +50 and a random effect; one effect at a time, a new one replaces the old; losing a life or a new round ends it.
+  - Turbo-engine 6 s: rocket glide speed ×1.6 (longer blue flame).
+  - Festive spirit 7 s: Koliuchky and Svarliuk turn blue, flee from the rocket at 60% speed (blink white for the last 2 s). Touching one knocks it: 200, 400, 800… (max 1600) points; a Koliuchka goes to the nest for 4 s, Svarliuk loses 1 health. Knocked ones are not frightened again in the same spirit.
+  - Magnet 8 s: items within 2 cells fly to the rocket and are collected (pulsing golden ring).
+  - HUD: icon with a circular timer (top right) and a short banner with the effect name. Star = golden ExtrudeGeometry star that spins and glows (`src/render/StarView.js`).
+  - DEV key X: a star appears right away.
 - [ ] Step 12. Rocket launcher
 
 ## Stage E. Mobile controls, sound, menus

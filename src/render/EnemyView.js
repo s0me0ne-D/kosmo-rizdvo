@@ -4,6 +4,10 @@ import { CONFIG } from '../config.js';
 const { colors } = CONFIG;
 const YAW = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 };
 // Koliuchky are drawn smaller than a cell so the maze reads clearly (Denis, 2026-12-15).
+const SPIKES = 0x2e8a3a;
+export const FRIGHT_FUR = 0x3b6bff;
+const FRIGHT_SPIKES = 0x2a4fd0;
+const FRIGHT_FLASH = 0xf3f1ea;
 const MODEL_SCALE = 0.72;
 const NEST_SCALE = 0.65; // relative to MODEL_SCALE
 export const SCARF = { chaser: colors.scarfChaser, ambusher: colors.scarfAmbusher, wanderer: colors.scarfWanderer };
@@ -33,9 +37,11 @@ export class EnemyView {
     // Little spikes: a second, smaller-detail shell slightly rotated.
     const spikes = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.33 * s, 0),
-      new THREE.MeshStandardMaterial({ color: 0x2e8a3a, roughness: 1, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: SPIKES, roughness: 1, flatShading: true }),
     );
     spikes.rotation.set(0.4, 0.7, 0.2);
+    this.furMat = fur.material;
+    this.spikeMat = spikes.material;
 
     const eyeWhite = new THREE.Mesh(
       new THREE.SphereGeometry(0.12 * s, 16, 12),
@@ -103,5 +109,12 @@ export class EnemyView {
     this.body.position.y = 0.33 + hop;
     const squash = e.moving ? 1 - Math.abs(Math.cos(this.time * 9)) * 0.08 : 1;
     this.body.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+
+    // Festive spirit: blue and trembling; blinks white when it is about to end.
+    const scared = e.frightened;
+    const flash = scared && e.frightEnding && Math.floor(this.time * 8) % 2 === 0;
+    this.furMat.color.setHex(scared ? (flash ? FRIGHT_FLASH : FRIGHT_FUR) : colors.koliuchka);
+    this.spikeMat.color.setHex(scared ? (flash ? FRIGHT_FLASH : FRIGHT_SPIKES) : SPIKES);
+    this.body.position.x = scared ? Math.sin(this.time * 60) * 0.03 : 0;
   }
 }

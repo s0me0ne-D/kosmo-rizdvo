@@ -64,8 +64,19 @@ export class PlayerView {
     );
     this.flame.rotation.x = -Math.PI / 2;
     this.flame.position.z = -0.4 * s;
+    this.flameZ = this.flame.position.z;
 
     this.body.add(hull, nose, window_, ...fins, this.flame);
+
+    // Magnet power-up: a soft golden ring around the rocket.
+    this.magnetRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.55 * s, 0.025 * s, 8, 40),
+      new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.7 }),
+    );
+    this.magnetRing.rotation.x = Math.PI / 2;
+    this.magnetRing.visible = false;
+    this.root.add(this.magnetRing);
+    this.power = null; // active power-up type, set by Game
     this.body.traverse((o) => {
       if (o.isMesh && o !== this.flame) o.castShadow = true;
     });
@@ -116,7 +127,17 @@ export class PlayerView {
     // Blink while invulnerable after losing a life.
     this.body.visible = player.invulnerable > 0 ? Math.floor(this.time * 10) % 2 === 0 : true;
 
-    const thrust = player.moving ? 1 : 0.45;
-    this.flame.scale.set(1, thrust * (0.85 + Math.random() * 0.3), 1);
+    const turbo = this.power === 'turbo';
+    const thrust = (player.moving ? 1 : 0.45) * (turbo ? 1.9 : 1);
+    this.flame.scale.set(turbo ? 1.3 : 1, thrust * (0.85 + Math.random() * 0.3), turbo ? 1.3 : 1);
+    this.flame.position.z = this.flameZ - (turbo ? 0.1 : 0);
+    this.flame.material.color.setHex(turbo ? 0x6fd3ff : colors.rocketFlame);
+
+    this.magnetRing.visible = this.power === 'magnet';
+    if (this.magnetRing.visible) {
+      const pulse = 1 + Math.sin(this.time * 6) * 0.12;
+      this.magnetRing.scale.setScalar(pulse);
+      this.magnetRing.material.opacity = 0.45 + Math.sin(this.time * 6) * 0.25;
+    }
   }
 }

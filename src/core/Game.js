@@ -10,7 +10,7 @@ import { Input } from '../input/Input.js';
 import { Keyboard } from '../input/Keyboard.js';
 import { CONFIG } from '../config.js';
 import { Overlay } from '../ui/Overlay.js';
-import { Hud } from '../ui/Hud.js';
+import { Hud, POWER_INFO } from '../ui/Hud.js';
 import { Collectibles } from '../systems/Collectibles.js';
 import { Score } from '../systems/Score.js';
 import { CollectiblesView } from '../render/CollectiblesView.js';
@@ -19,7 +19,9 @@ import { EnemyView } from '../render/EnemyView.js';
 import { Enemy } from '../entities/Enemy.js';
 import { Boss, bossHealth } from '../entities/Boss.js';
 import { BossView } from '../render/BossView.js';
-import { checkPlayerHit } from '../systems/Collisions.js';
+import { touchingEnemy } from '../systems/Collisions.js';
+import { PowerUps, POWER } from '../systems/PowerUps.js';
+import { StarView } from '../render/StarView.js';
 import { EnemyPhases, SPAWN_ORDER, cornerCells } from '../systems/AI.js';
 import { DebugTargets } from '../render/DebugTargets.js';
 import { ITEM } from '../systems/Collectibles.js';
@@ -75,6 +77,7 @@ export class Game {
     this.lives = CONFIG.player.startLives;
     this.nextLifeAt = CONFIG.player.extraLifeEvery;
     this.roundNumber = 1;
+    this.knocks = 0; // enemies knocked during the current Festive spirit
 
     this.loadLevel(level1);
 
@@ -121,6 +124,11 @@ export class Game {
     this.debugTargets?.dispose();
     this.debugTargets = import.meta.env.DEV ? new DebugTargets(this.renderer.scene, this.grid) : null;
 
+    this.powerUps = new PowerUps(this.grid, bus);
+    this.starView?.dispose(this.renderer.scene);
+    this.starView = new StarView(this.renderer.scene, this.grid, this.powerUps);
+    this.itemsView.magnetTarget = () => this.playerView.root.position;
+
     this.treeView?.dispose();
     this.treeView = new TreeView(this.renderer.scene, this.grid, this.level, bus);
     this.treeView.reset(this.items.count(ITEM.BAUBLE));
@@ -132,6 +140,7 @@ export class Game {
     this.itemsView.visible = v;
     for (const ev of this.enemyViews) ev.visible = v;
     if (this.bossView) this.bossView.visible = v;
+    this.starView.visible = v;
     this.hud.visible = v;
   }
 
@@ -154,6 +163,7 @@ export class Game {
     this.treeView.reset(this.items.count(ITEM.BAUBLE));
     this.#spawnEnemies(this.roundNumber);
     this.#spawnBoss(this.roundNumber);
+    this.powerUps.reset();
     this.phases.reset();
     this.hud.setRound(this.roundNumber);
     this.hud.hideBanner();
@@ -247,6 +257,7 @@ export class Game {
       this.fsm.set(STATES.GAME_OVER);
       return;
     }
+    this.powerUps.end(); // a power-up does not survive losing a life
     this.player.reset(this.startCell);
     this.player.invulnerable = CONFIG.player.invulnerableTime;
     this.playerView.snap(this.player);
@@ -256,6 +267,36 @@ export class Game {
       this.boss.reset(CONFIG.boss.returnDelay);
       this.bossView.snap();
     }
+  }
+
+  /** Apply the active power-up to the rocket and the enemies (every logic step). */
+  #applyPowerUps() {
+    const pu = this.powerUps;
+    this.player.speed = CONFIG.player.speed * (pu.is(POWER.TURBO) ? CONFIG.powerUps.turbo.speedFactor : 1);
+    const spirit = pu.is(POWER.SPIRIT);
+    const ending = spirit && pu.active.time < CONFIG.powerUps.spirit.blinkTime;
+    for (const e of this.actors) {
+      e.setFrightened(spirit && !e.recovered && !e.inNest);
+      e.frightEnding = ending;
+    }
+  }
+
+  /** Festive spirit: the rocket knocks a frightened enemy (200, 400, 800… points). */
+  #knock(e) {
+    const sp = CONFIG.powerUps.spirit;
+    const points = Math.min(sp.knockPoints * 2 ** this.knocks, sp.knockPointsMax);
+    this.knocks++;
+    this.score.add(points);
+    e.setFrightened(false);
+    if (e === this.boss) {
+      e.hit(); // −1 health (and +1000 via bossDefeated when it was the last one)
+    } else {
+      const i = this.enemies.indexOf(e);
+      e.reset(sp.respawnDelay); // back to the nest
+      this.enemyViews[i]?.snap();
+    }
+    e.recovered = true; // not frightened again during this spirit
+    bus.emit('knock', { enemy: e, points });
   }
 
   /** Screen position (px) slightly above the rocket, for floating labels. */
@@ -270,7 +311,10 @@ export class Game {
   #addStates() {
     const { overlay } = this;
     const renderWorld = (alpha, frameDt) => {
+      this.playerView.power = this.powerUps.type;
       this.playerView.render(this.player, alpha, frameDt);
+      this.starView.render(frameDt);
+      this.hud.setPower(this.powerUps.type, this.powerUps.remaining);
       this.itemsView.render(frameDt);
       this.treeView.render(frameDt);
       // Koliuchky waiting in the nest sit side by side instead of in one spot.
@@ -301,15 +345,28 @@ export class Game {
         },
         update: (dt) => {
           const cmd = this.input.consume();
+          this.#applyPowerUps();
           this.player.request(cmd.direction);
           this.player.update(dt, this.input.held);
           this.score.update(dt);
           this.items.collectAt(this.player.x, this.player.y);
+          if (this.powerUps.is(POWER.MAGNET)) {
+            const m = CONFIG.powerUps.magnet;
+            this.items.attract(this.player.pos, m.radius, dt, m.pullTime);
+          }
+          this.powerUps.update(dt, {
+            player: this.player,
+            items: this.items,
+            blocked: (x, y) => x === this.nestCell.x && y === this.nestCell.y,
+          });
           this.phases.update(dt);
           const actors = this.actors;
           const ctx = { grid: this.grid, player: this.player, phase: this.phases.phase, enemies: actors, items: this.items };
           for (const e of actors) e.update(dt, ctx);
-          if (checkPlayerHit(this.player, actors, bus)) {
+          const touched = touchingEnemy(this.player, actors);
+          if (touched?.frightened) this.#knock(touched);
+          else if (touched && this.player.invulnerable <= 0) {
+            bus.emit('hit', touched);
             this.loseLife();
             return;
           }
@@ -380,6 +437,8 @@ export class Game {
       if (import.meta.env.DEV && e.code === 'KeyG') this.debugTargets?.toggle();
       // DEV only until rockets exist (step 12): one hit on Svarliuk.
       if (import.meta.env.DEV && e.code === 'KeyB' && this.fsm.is(STATES.PLAYING)) this.boss?.hit();
+      // DEV only: a star appears right away.
+      if (import.meta.env.DEV && e.code === 'KeyX' && this.fsm.is(STATES.PLAYING) && !this.powerUps.star) this.powerUps.timer = 0;
     });
 
     this.overlay.onClick(() => {
@@ -398,6 +457,20 @@ export class Game {
       this.camera.pulse();
       this.hud.banner('Сварлюк йде по свято!', 2.5);
     });
+    // Stars and power-ups.
+    bus.on('starPickup', () => this.score.add(CONFIG.score.star));
+    bus.on('powerUp', ({ type }) => {
+      this.knocks = 0;
+      for (const e of this.actors) e.recovered = false;
+      this.hud.banner(`${POWER_INFO[type].icon} ${POWER_INFO[type].label}!`, 1.4);
+    });
+    bus.on('powerUpEnd', () => {
+      for (const e of this.actors) {
+        e.recovered = false;
+        e.setFrightened(false);
+      }
+    });
+
     bus.on('bossSteal', () => this.hud.banner('Сварлюк вкрав кульку!', 1.6));
     bus.on('bossDefeated', () => {
       this.score.add(CONFIG.score.boss);

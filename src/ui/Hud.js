@@ -2,6 +2,13 @@
  * Heads-up display: lives, round, score, combo and floating "+N" labels.
  * Plain DOM over the canvas; all text through textContent.
  */
+/** HUD names and icons of the power-ups (keys = POWER in systems/PowerUps.js). */
+export const POWER_INFO = {
+  turbo: { icon: '🚀', label: 'Турбо-двигун' },
+  spirit: { icon: '✨', label: 'Святковий дух' },
+  magnet: { icon: '🧲', label: 'Магніт' },
+};
+
 export class Hud {
   /**
    * @param root #ui element
@@ -25,7 +32,20 @@ export class Hud {
     this.bannerEl = document.createElement('div');
     this.bannerEl.className = 'hud-banner';
 
-    this.el.append(bar, this.combo, this.bannerEl);
+    // Active power-up: icon in a ring that empties as the time runs out.
+    this.power = document.createElement('div');
+    this.power.className = 'hud-power';
+    this.powerRing = document.createElement('div');
+    this.powerRing.className = 'hud-power-ring';
+    this.powerIcon = document.createElement('span');
+    this.powerIcon.className = 'hud-power-icon';
+    this.powerRing.append(this.powerIcon);
+    this.powerLabel = document.createElement('div');
+    this.powerLabel.className = 'hud-power-label';
+    this.power.append(this.powerRing, this.powerLabel);
+    this.powerType = null;
+
+    this.el.append(bar, this.combo, this.bannerEl, this.power);
     root.append(this.el);
 
     bus.on('score', (e) => this.onScore(e));
@@ -69,6 +89,21 @@ export class Hud {
       this.combo.classList.add('on');
     }
     this.floatText(`+${points}`, combo > 1);
+  }
+
+  /** Show the active power-up (or hide with type null); remaining 1 → 0. */
+  setPower(type, remaining = 0) {
+    if (type !== this.powerType) {
+      this.powerType = type;
+      const info = POWER_INFO[type];
+      this.power.classList.toggle('on', !!info);
+      this.power.dataset.type = type ?? '';
+      if (info) {
+        this.powerIcon.textContent = info.icon;
+        this.powerLabel.textContent = info.label;
+      }
+    }
+    if (type) this.powerRing.style.setProperty('--p', remaining.toFixed(3));
   }
 
   /** Big announcement in the middle of the screen for a few seconds. */
