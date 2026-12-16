@@ -133,7 +133,12 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - Everything touch-only appears only on `(pointer: coarse)` screens (`body.touch`); menu and pause texts say "Торкнись…" there.
   - No scroll, pinch or double-tap zoom; short vibration on a star pickup and a longer one on losing a life (where the browser supports it).
   - Portrait screens: the camera keeps the whole board between the HUD and the D-pad (`Camera.setInsets`); HUD and buttons respect the safe area.
-- [ ] Step 14. Sound and music
+- [x] Step 14. Sound and music (2026-12-16, PR #33)
+  - Deviation from the plan: no Howler and no audio files. Everything is synthesized with the Web Audio API (`audio/Synth.js`: tones with envelopes and pitch slides, three-partial bells, filtered noise, a compressor on the master bus), so there is nothing to download or license.
+  - `audio/Sound.js` listens to the EventBus: a collect chime that climbs a pentatonic scale with the combo (gifts ring brighter), a star sparkle, power-up start/end, a candy-rocket whoosh, pops for knocked Koliuchky, a thud for boss hits, a falling phrase on losing a life, a jingle for an extra life, a round-win fanfare, a low rumble on the boss's arrival, a sneaky motif on a steal, a victory run on defeating him, and a game-over phrase.
+  - `audio/Music.js`: a look-ahead note scheduler with two tracks and 1 s crossfades. The main track is "Shchedryk" by Mykola Leontovych (public domain), arranged for bells over the ostinato with the descending bass and sleigh bells. The boss track is an original tense loop on the same motif with drums. The boss music plays while Svarliuk is on the board.
+  - Audio starts after the first click, tap or key (browser rule). Music is quieter in the menu, on pause and on the info page, and stops at game over.
+  - Mute button 🔊/🔇 at the top left (below the pause button on touch screens) and the M key; the choice is kept in localStorage.
 - [ ] Step 15. Menu, pause, game over
 
 ## Stage F. Supabase leaderboard

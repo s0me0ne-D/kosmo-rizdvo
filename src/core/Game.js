@@ -12,6 +12,8 @@ import { Input } from '../input/Input.js';
 import { Keyboard } from '../input/Keyboard.js';
 import { Touch } from '../input/Touch.js';
 import { TouchControls, isTouchDevice } from '../ui/TouchControls.js';
+import { Sound } from '../audio/Sound.js';
+import { SoundButton } from '../ui/SoundButton.js';
 import { CONFIG } from '../config.js';
 import { Overlay } from '../ui/Overlay.js';
 import { Hud, POWER_INFO } from '../ui/Hud.js';
@@ -89,6 +91,8 @@ export class Game {
     new Keyboard(this.input);
     this.score = new Score(bus);
     this.hud = new Hud(ui, bus, () => this.rocketScreenPos());
+    this.sound = new Sound(bus);
+    this.soundButton = new SoundButton(ui, this.sound);
     // Phones and tablets: swipes on the canvas plus on-screen buttons.
     this.touch = isTouchDevice();
     document.body.classList.toggle('touch', this.touch);
@@ -512,6 +516,10 @@ export class Game {
       if (e.repeat) return;
       if (this.fsm.is(STATES.INFO)) {
         if (e.code === 'Escape' || e.code === 'KeyI' || e.code === 'KeyP') this.closeInfo();
+        return;
+      }
+      if (e.code === 'KeyM') {
+        this.soundButton.toggle(this.sound);
         return;
       }
       if (e.code === 'KeyI' && this.openInfo()) return;
