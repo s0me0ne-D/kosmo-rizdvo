@@ -4,99 +4,14 @@ import { CONFIG } from '../config.js';
 import { MeltSnow, MAX_DEPTH } from './MeltSnow.js';
 import { snowCanvas, TILE } from './SnowField.js';
 import { furShells } from './Fur.js';
+import { snowRulesCanvas } from './SnowWriting.js';
 
 const PEE = 0xffd83a;
 const SPLASH_DROPS = 10;
 const SNOW_TOP = MAX_DEPTH + 0.02; // height of the info page's fresh snow layer
 const LEGS_TIME = 0.7; // seconds for the legs to step in or out
 
-/** The how-to-play text, written in the snow. */
-const TITLE = 'Як грати';
-const LINES = [
-  'Стрілки або WASD: крок на одну клітинку. Затисни, щоб їхати далі.',
-  'Збери всі подаруночки: вони летять під ялинку. Цукерки дають очки.',
-  'Колючки забирають життя. Сварлюк краде подарунки з-під ялинки.',
-  'Зірка дає силу: Турбо-двигун, Святковий дух, Магніт або Ракетницю.',
-  'Святковий дух: Колючки тікають, і їх можна збити. Ракетниця: пробіл стріляє цукеркою.',
-  'Esc або P: пауза.',
-];
-const FOOTER = 'P.S. Сварлюк теж тут. Клікни по снігу, якщо не боїшся.';
-
 const easeOutBack = (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
-
-/** Word-wrap `text` to `width` pixels with the current ctx font. */
-function wrap(ctx, text, width) {
-  const lines = [];
-  let line = '';
-  for (const word of text.split(' ')) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > width && line) {
-      lines.push(line);
-      line = word;
-    } else line = next;
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-/**
- * Text pressed into the snow: blue-grey letters with a light rim, on a
- * transparent canvas of `w` × `h` pixels. The font size is picked to fit.
- */
-function snowTextCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  const pad = w * 0.04;
-  const font = (size, weight = 700) => `${weight} ${size}px Rubik, system-ui, sans-serif`;
-
-  // Largest size at which everything fits.
-  let size = Math.floor(w / 14);
-  let layout;
-  for (; size > 10; size -= 2) {
-    ctx.font = font(size);
-    const body = LINES.map((l) => wrap(ctx, `• ${l}`, w - pad * 2));
-    ctx.font = font(size * 0.85, 500);
-    const foot = wrap(ctx, FOOTER, w - pad * 2);
-    const lineH = size * 1.28;
-    const height = size * 2.2 + body.flat().length * lineH + (body.length - 1) * size * 0.35 + size * 0.8 + foot.length * lineH * 0.85;
-    if (height <= h - pad * 2) {
-      layout = { body, foot, lineH, height };
-      break;
-    }
-  }
-  if (!layout) return c;
-
-  // Pressed-in look: light rim below, darker groove on top.
-  const press = (text, x, y, align = 'left') => {
-    ctx.textAlign = align;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-    ctx.fillText(text, x + size * 0.03, y + size * 0.05);
-    ctx.fillStyle = '#4f6390';
-    ctx.fillText(text, x, y);
-  };
-  ctx.textBaseline = 'top';
-  let y = (h - layout.height) / 2;
-  ctx.font = font(size * 1.6, 800);
-  press(TITLE, w / 2, y, 'center');
-  y += size * 2.2;
-  ctx.font = font(size);
-  for (const block of layout.body) {
-    for (const line of block) {
-      press(line, pad, y);
-      y += layout.lineH;
-    }
-    y += size * 0.35;
-  }
-  y += size * 0.8 - size * 0.35;
-  ctx.font = font(size * 0.85, 500);
-  for (const line of layout.foot) {
-    press(line, w / 2, y, 'center');
-    y += layout.lineH * 0.85;
-  }
-  return c;
-}
 
 /**
  * The info page's snow: the snow field's look (same tile and tint) with the
@@ -242,9 +157,9 @@ export class InfoScene {
     const cw = Math.round(patchW * pxPerUnit);
     const ch = Math.round(patchD * pxPerUnit);
     // The text sheet, stretched along the view so it reads straight.
-    const sheetW = viewW * (this.portrait ? 0.52 : 0.56);
+    const sheetW = viewW * (this.portrait ? 0.68 : 0.56);
     const sheetD = (viewH * 0.78) / Math.sin(elev);
-    const text = snowTextCanvas(Math.round(sheetW * pxPerUnit), Math.round(sheetD * pxPerUnit * Math.sin(elev)));
+    const text = snowRulesCanvas(Math.round(sheetW * pxPerUnit), Math.round(sheetD * pxPerUnit * Math.sin(elev)));
     // Text is drawn for the screen; stretch it along the ground.
     const stretched = document.createElement('canvas');
     stretched.width = text.width;
@@ -272,7 +187,8 @@ export class InfoScene {
     for (const side of [-1, 1]) {
       const leg = makeLeg(radius, height);
       leg.rotation.y = yaw - side * 0.45; // toes turned a little outwards, so the boots show
-      leg.position.copy(toGround(side * (viewW / 2 - radius * 1.9), footY));
+      // On narrow screens the legs stand half off the screen, to leave room for the rules.
+      leg.position.copy(toGround(side * (viewW / 2 - radius * (this.portrait ? 0.7 : 1.9)), footY));
       leg.userData.base = leg.position.clone();
       this.legs.add(leg);
       this.legParts.push(leg);
@@ -403,14 +319,21 @@ export class InfoScene {
     // Stream.
     const st = this.stream;
     if (!st) return;
-    const flow = dt / 0.35;
+    const flow = dt / 0.15; // the stream reaches the snow almost at once
     if (st.active) st.front = Math.min(1, st.front + flow);
     else {
       st.front = Math.min(1, st.front + flow);
       st.tail = Math.min(1, st.tail + flow);
     }
     // Warm water melts the snow where it lands.
-    if (st.front >= 1 && st.tail < 1) this.snow.meltAt(st.target, dt * 1.1, this.dropSize * 5);
+    if (st.front >= 1 && st.tail < 1) {
+      // The first splash melts a hollow right away; then it keeps spreading.
+      if (!st.landed) {
+        st.landed = true;
+        this.snow.meltAt(st.target, 0.8, this.dropSize * 7);
+      }
+      this.snow.meltAt(st.target, dt * 3, this.dropSize * 5);
+    }
     if (st.tail >= 1) {
       this.#endStream();
       return;
