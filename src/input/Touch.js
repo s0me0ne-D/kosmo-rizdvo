@@ -4,10 +4,9 @@ import { DIR } from './Input.js';
 export const SWIPE_THRESHOLD = 30;
 
 /**
- * Swipes anywhere on the game canvas. Each swipe moves one cell, like a
- * key press; keeping the finger down after a swipe works like holding the
- * key (steps repeat after CONFIG.player.repeatDelay). A new swipe in
- * another direction can start without lifting the finger.
+ * Swipes anywhere on the game canvas. A swipe works like a key press: the
+ * rocket flies that way until the next direction. A new swipe in another
+ * direction can start without lifting the finger.
  */
 export class Touch {
   /**

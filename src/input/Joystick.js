@@ -5,8 +5,8 @@ const ARROWS = { up: '▲', left: '◀', right: '▶', down: '▼' };
 const LABELS = { up: 'Вгору', left: 'Ліворуч', right: 'Праворуч', down: 'Вниз' };
 
 /**
- * Virtual D-pad at the bottom left. A press moves one cell, holding the
- * button repeats steps like holding a key. Off by default (swipes work
+ * Virtual D-pad at the bottom left. A press works like a key press: the
+ * rocket flies that way until the next direction. Off by default (swipes work
  * everywhere); the choice is kept in localStorage.
  */
 export class Joystick {

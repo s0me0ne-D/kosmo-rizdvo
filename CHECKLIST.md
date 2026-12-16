@@ -38,6 +38,8 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - The camera looks straight up the level from ~55° above, so screen directions match the arrow keys; smaller margin; the board stays clear of the HUD on every screen.
   - Fewer and smaller falling snowflakes (900 instead of 2500, 4 px instead of 7 px).
   - Follow-up (PR #29, Denis's 3D reference): a real perspective camera (42° field of view, 48° down) that fits the board tightly, so near walls look bigger and the far side recedes like a 3D game. The info page switches to an orthographic twin of the same scale once the camera arrives there, so its layout stays the same.
+- [x] **Continuous rocket movement again** (2026-12-16, PR #30, Denis's request; replaces one press = one cell)
+  - A direction press sets the way the rocket flies; it keeps going cell after cell until a wall or a new direction. An early turn is remembered and taken at the first opening; turning back is instant. Swipes and the D-pad work the same way. The rules on the info page say so.
 
 ## Stage B. Player and collectibles
 
