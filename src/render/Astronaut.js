@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const SUIT = 0xf4f6fb;
 const SUIT_SHADE = 0xc9d2e6;
@@ -55,179 +56,301 @@ export function logoCanvas(size = 256) {
   return c;
 }
 
+/** Off-white suit fabric: soft noise and a few stitched seams. */
+function fabricCanvas(size = 128) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f2f4f8';
+  g.fillRect(0, 0, size, size);
+  const img = g.getImageData(0, 0, size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (Math.random() - 0.5) * 14;
+    img.data[i] += n;
+    img.data[i + 1] += n;
+    img.data[i + 2] += n;
+  }
+  g.putImageData(img, 0, 0);
+  g.strokeStyle = 'rgba(120,130,155,0.45)';
+  g.lineWidth = 1.2;
+  g.setLineDash([3, 2]);
+  for (const y of [size * 0.3, size * 0.72]) {
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(size, y);
+    g.stroke();
+  }
+  g.beginPath();
+  g.moveTo(size * 0.5, 0);
+  g.lineTo(size * 0.5, size);
+  g.stroke();
+  return c;
+}
+
+/** Gold visor: a sky-and-ground reflection with a bright highlight. */
+function visorCanvas(size = 128) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 0, size);
+  sky.addColorStop(0, '#ffe7a3');
+  sky.addColorStop(0.45, '#d7891d');
+  sky.addColorStop(0.55, '#6b3a10');
+  sky.addColorStop(1, '#2a1606');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, size, size);
+  const hi = g.createRadialGradient(size * 0.32, size * 0.3, 0, size * 0.32, size * 0.3, size * 0.22);
+  hi.addColorStop(0, 'rgba(255,255,255,0.95)');
+  hi.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hi;
+  g.fillRect(0, 0, size, size);
+  return c;
+}
+
+/** Small flag patch for the shoulder. */
+function flagCanvas() {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 22;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0057b7';
+  g.fillRect(0, 0, 32, 11);
+  g.fillStyle = '#ffd700';
+  g.fillRect(0, 11, 32, 11);
+  return c;
+}
+
+function canvasTexture(canvas) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 /**
- * Cosmonaut riding the rocket astride, facing its nose (+Z). Sizes are in
- * cells (`s` = cell size). The team logo is on his backpack, so it shows
- * whenever the rocket flies away from the camera.
+ * Cosmonaut sitting in an open cockpit in the rocket's hull, visible from
+ * the waist up, facing the nose (+Z). Sizes are in cells (`s` = cell size).
+ * The team logo is on his life-support backpack, so it shows whenever the
+ * rocket flies away from the camera.
  * Returns the group; call `group.userData.animate(time, moving)` each frame.
  */
 export function makeAstronaut(s) {
   const root = new THREE.Group();
-  const suit = new THREE.MeshStandardMaterial({ color: SUIT, roughness: 0.55 });
-  const shade = new THREE.MeshStandardMaterial({ color: SUIT_SHADE, roughness: 0.6 });
-  const navy = new THREE.MeshStandardMaterial({ color: NAVY, roughness: 0.5, metalness: 0.2 });
-  const gold = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.35, metalness: 0.4 });
-  const red = new THREE.MeshStandardMaterial({ color: 0xe8384f, roughness: 0.6 });
+  const fabric = canvasTexture(fabricCanvas());
+  fabric.wrapS = fabric.wrapT = THREE.RepeatWrapping;
+  const suit = new THREE.MeshStandardMaterial({ color: SUIT, map: fabric, roughness: 0.8 });
+  const shade = new THREE.MeshStandardMaterial({ color: SUIT_SHADE, roughness: 0.7 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xb8c2d6, roughness: 0.3, metalness: 0.8 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1f33, roughness: 0.7 });
+  const navy = new THREE.MeshStandardMaterial({ color: NAVY, roughness: 0.45, metalness: 0.25 });
+  const gold = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.3, metalness: 0.7 });
+  const glow = (col, k = 0.9) => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: k });
 
-  const capsule = (r, len, mat) => new THREE.Mesh(new THREE.CapsuleGeometry(r * s, len * s, 6, 12), mat);
+  const capsule = (r, len, mat) => new THREE.Mesh(new THREE.CapsuleGeometry(r * s, len * s, 6, 14), mat);
+  const ring = (r, t, mat) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r * s, t * s, 8, 28), mat);
+    m.rotation.x = Math.PI / 2;
+    return m;
+  };
 
-  // Torso, leaning a little forward.
-  const torso = new THREE.Group();
-  torso.position.set(0, 0.25 * s, -0.04 * s);
-  torso.rotation.x = 0.08;
-  root.add(torso);
-  const chest = capsule(0.085, 0.08, suit);
-  chest.scale.set(1.05, 1, 0.85);
-  torso.add(chest);
-  // Chest panel with two little lights.
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(0.07 * s, 0.045 * s, 0.02 * s), shade);
-  panel.position.set(0, 0.01 * s, 0.072 * s);
-  torso.add(panel);
-  for (const [x, col] of [[-0.017, 0x9be22d], [0.017, 0xe8384f]]) {
-    const led = new THREE.Mesh(
-      new THREE.SphereGeometry(0.008 * s, 8, 6),
-      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8 }),
-    );
-    led.position.set(x * s, 0.01 * s, 0.083 * s);
-    torso.add(led);
-  }
-  // Belt.
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.083 * s, 0.012 * s, 6, 20), shade);
-  belt.rotation.x = Math.PI / 2;
-  belt.scale.set(1.02, 0.85, 1);
-  belt.position.y = -0.065 * s;
-  torso.add(belt);
-
-  // Backpack with the logo.
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.18 * s, 0.2 * s, 0.07 * s), navy);
-  pack.position.set(0, 0.035 * s, -0.095 * s);
-  torso.add(pack);
-  const logoTex = new THREE.CanvasTexture(logoCanvas());
-  logoTex.colorSpace = THREE.SRGBColorSpace;
-  logoTex.anisotropy = 4;
-  const logo = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.175 * s, 0.175 * s),
-    new THREE.MeshStandardMaterial({ map: logoTex, roughness: 0.45, emissive: 0xffffff, emissiveMap: logoTex, emissiveIntensity: 0.35 }),
+  // --- Cockpit: an open hatch in the top of the hull. ---
+  const COCKPIT_Y = 0.165;
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.112 * s, 0.118 * s, 0.07 * s, 28, 1, true), steel);
+  collar.position.y = COCKPIT_Y * s;
+  const inside = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.106 * s, 0.106 * s, 0.07 * s, 28, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x0c0e1c, roughness: 0.9, side: THREE.BackSide }),
   );
-  logo.position.set(0, 0.035 * s, -0.131 * s);
+  inside.position.y = COCKPIT_Y * s;
+  const lip = ring(0.113, 0.011, gold);
+  lip.position.y = (COCKPIT_Y + 0.035) * s;
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.106 * s, 28), new THREE.MeshStandardMaterial({ color: 0x07080f }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = (COCKPIT_Y - 0.03) * s;
+  root.add(collar, inside, lip, floor);
+  // Rivets around the hatch.
+  const rivetGeo = new THREE.SphereGeometry(0.006 * s, 6, 4);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const r = new THREE.Mesh(rivetGeo, steel);
+    r.position.set(Math.cos(a) * 0.118 * s, (COCKPIT_Y + 0.012) * s, Math.sin(a) * 0.118 * s);
+    root.add(r);
+  }
+  // Curved windscreen in front of him.
+  const glass = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14 * s, 24, 10, Math.PI * 0.18, Math.PI * 0.64, Math.PI * 0.2, Math.PI * 0.3),
+    new THREE.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  glass.position.set(0, (COCKPIT_Y + 0.02) * s, 0.0);
+  root.add(glass);
+
+  // --- Torso, from the waist up. ---
+  const torso = new THREE.Group();
+  torso.position.set(0, 0.26 * s, -0.015 * s);
+  torso.rotation.x = 0.06;
+  root.add(torso);
+  const chest = capsule(0.085, 0.09, suit);
+  chest.scale.set(1.08, 1, 0.86);
+  chest.position.y = -0.02 * s;
+  torso.add(chest);
+  // Shoulder pads.
+  for (const x of [-1, 1]) {
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.045 * s, 14, 10), suit);
+    pad.scale.set(1, 0.75, 1);
+    pad.position.set(x * 0.085 * s, 0.055 * s, 0);
+    torso.add(pad);
+  }
+  // Flag patch on the left shoulder.
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.035 * s, 0.024 * s), new THREE.MeshStandardMaterial({ map: canvasTexture(flagCanvas()), roughness: 0.7 }));
+  flag.position.set(-0.118 * s, 0.03 * s, 0.006 * s);
+  flag.rotation.y = -Math.PI / 2;
+  torso.add(flag);
+  // Chest control unit: box, small screen, three buttons.
+  const unit = new THREE.Mesh(new RoundedBoxGeometry(0.09 * s, 0.055 * s, 0.035 * s, 2, 0.008 * s), shade);
+  unit.position.set(0, 0.0, 0.075 * s);
+  torso.add(unit);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.04 * s, 0.022 * s), glow(0x6dff9e, 0.7));
+  screen.position.set(-0.016 * s, 0.006 * s, 0.0935 * s);
+  torso.add(screen);
+  [[0.022, 0.01, 0xe8384f], [0.034, 0.01, 0xffc54a], [0.028, -0.012, 0x7fd3ff]].forEach(([x, y, col]) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0055 * s, 0.0055 * s, 0.006 * s, 10), glow(col, 0.6));
+    b.rotation.x = Math.PI / 2;
+    b.position.set(x * s, y * s, 0.094 * s);
+    torso.add(b);
+  });
+  // Neck ring the helmet locks into.
+  const neck = ring(0.06, 0.013, steel);
+  neck.position.y = 0.088 * s;
+  torso.add(neck);
+
+  // --- Life-support backpack with the logo. ---
+  const pack = new THREE.Mesh(new RoundedBoxGeometry(0.19 * s, 0.21 * s, 0.08 * s, 3, 0.014 * s), navy);
+  pack.position.set(0, 0.025 * s, -0.1 * s);
+  torso.add(pack);
+  const logo = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.17 * s, 0.17 * s),
+    new THREE.MeshStandardMaterial({ map: canvasTexture(logoCanvas()), roughness: 0.4, emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0 }),
+  );
+  logo.material.emissiveMap = logo.material.map;
+  logo.material.emissiveIntensity = 0.35;
+  logo.position.set(0, 0.025 * s, -0.1405 * s);
   logo.rotation.y = Math.PI;
   torso.add(logo);
-  // Air tanks peeking out at the sides of the pack and a little antenna with a star.
-  for (const x of [-0.085, 0.085]) {
-    const tank = capsule(0.025, 0.1, shade);
-    tank.position.set(x * 1.12 * s, 0.01 * s, -0.095 * s);
-    torso.add(tank);
+  // Vent grille on top of the pack.
+  for (let i = 0; i < 5; i++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.13 * s, 0.006 * s, 0.008 * s), steel);
+    slat.position.set(0, 0.133 * s, (-0.075 - i * 0.012) * s);
+    torso.add(slat);
   }
-  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.004 * s, 0.004 * s, 0.12 * s, 6), shade);
-  antenna.position.set(0.05 * s, 0.15 * s, -0.11 * s);
+  // Oxygen tanks at the sides of the pack.
+  for (const x of [-1, 1]) {
+    const tank = capsule(0.024, 0.13, steel);
+    tank.position.set(x * 0.105 * s, 0.02 * s, -0.1 * s);
+    torso.add(tank);
+    const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.009 * s, 0.009 * s, 0.02 * s, 8), gold);
+    valve.position.set(x * 0.105 * s, 0.115 * s, -0.1 * s);
+    torso.add(valve);
+  }
+  // Hoses from the pack round to the chest unit.
+  for (const x of [-1, 1]) {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x * 0.09 * s, -0.03 * s, -0.07 * s),
+      new THREE.Vector3(x * 0.12 * s, -0.045 * s, 0.0),
+      new THREE.Vector3(x * 0.075 * s, -0.035 * s, 0.075 * s),
+      new THREE.Vector3(x * 0.04 * s, -0.01 * s, 0.085 * s),
+    ]);
+    const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.009 * s, 8), x < 0 ? new THREE.MeshStandardMaterial({ color: 0x3a6fd8, roughness: 0.5 }) : new THREE.MeshStandardMaterial({ color: 0xe8384f, roughness: 0.5 }));
+    torso.add(hose);
+  }
+  // Antenna with a little glowing star.
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.003 * s, 0.004 * s, 0.13 * s, 6), steel);
+  antenna.position.set(0.065 * s, 0.19 * s, -0.12 * s);
   torso.add(antenna);
-  const tip = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.018 * s),
-    new THREE.MeshStandardMaterial({ color: GOLD, emissive: GOLD, emissiveIntensity: 0.9 }),
-  );
-  tip.position.set(0.05 * s, 0.215 * s, -0.11 * s);
+  const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.017 * s), glow(GOLD, 1));
+  tip.position.set(0.065 * s, 0.26 * s, -0.12 * s);
   torso.add(tip);
 
-  // Helmet: white shell, golden visor facing forward, a little light on top.
+  // --- Helmet. ---
   const head = new THREE.Group();
-  head.position.set(0, 0.17 * s, 0.01 * s);
+  head.position.set(0, 0.165 * s, 0.005 * s);
   torso.add(head);
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.1 * s, 20, 16), suit);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.105 * s, 28, 20), new THREE.MeshStandardMaterial({ color: 0xf7f8fb, roughness: 0.25, metalness: 0.1 }));
   head.add(shell);
   const visor = new THREE.Mesh(
-    new THREE.SphereGeometry(0.092 * s, 20, 14, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.26, Math.PI * 0.42),
-    new THREE.MeshStandardMaterial({ color: 0x1d2a5c, metalness: 0.9, roughness: 0.12, emissive: 0x3a2a08, emissiveIntensity: 0.5 }),
+    new THREE.SphereGeometry(0.108 * s, 28, 16, Math.PI * 0.12, Math.PI * 0.76, Math.PI * 0.24, Math.PI * 0.42),
+    new THREE.MeshStandardMaterial({ map: canvasTexture(visorCanvas()), metalness: 0.85, roughness: 0.12, emissive: 0x3a2206, emissiveIntensity: 0.4 }),
   );
-  visor.scale.setScalar(1.13);
   head.add(visor);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.1 * s, 0.012 * s, 6, 24), gold);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = -0.07 * s;
-  rim.scale.set(0.75, 0.75, 1);
-  head.add(rim);
-  const lamp = new THREE.Mesh(
-    new THREE.SphereGeometry(0.015 * s, 8, 6),
-    new THREE.MeshStandardMaterial({ color: 0xbfe8ff, emissive: 0x7fd3ff, emissiveIntensity: 1 }),
-  );
-  lamp.position.set(0, 0.098 * s, 0.02 * s);
-  head.add(lamp);
-  // Ear pieces.
+  // Visor frame: a gold band around the opening.
+  const vFrame = new THREE.Mesh(new THREE.TorusGeometry(0.1 * s, 0.008 * s, 6, 28, Math.PI * 0.9), gold);
+  vFrame.rotation.set(0.12, 0, Math.PI * 0.05);
+  vFrame.position.set(0, -0.005 * s, 0.035 * s);
+  vFrame.scale.set(0.92, 0.75, 1);
+  head.add(vFrame);
+  // Lamps on both sides and a top camera.
   for (const x of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * s, 0.025 * s, 0.02 * s, 12), shade);
-    ear.rotation.z = Math.PI / 2;
-    ear.position.x = x * 0.1 * s;
-    head.add(ear);
+    const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * s, 0.018 * s, 0.03 * s, 12), shade);
+    housing.rotation.x = Math.PI / 2;
+    housing.position.set(x * 0.1 * s, 0.025 * s, 0.01 * s);
+    head.add(housing);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.013 * s, 12), glow(0xdff4ff, 1.2));
+    lens.position.set(x * 0.1 * s, 0.025 * s, 0.026 * s);
+    head.add(lens);
   }
+  const cam = new THREE.Mesh(new RoundedBoxGeometry(0.03 * s, 0.02 * s, 0.035 * s, 2, 0.005 * s), dark);
+  cam.position.set(0, 0.104 * s, -0.005 * s);
+  head.add(cam);
 
-  // Red-and-white striped scarf, its end flapping behind.
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.06 * s, 0.018 * s, 6, 16), red);
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = 0.105 * s;
-  torso.add(scarf);
-  const tail = new THREE.Group();
-  // Off to the side, so it never covers the logo.
-  tail.position.set(-0.07 * s, 0.1 * s, -0.03 * s);
-  torso.add(tail);
-  for (let i = 0; i < 4; i++) {
-    const seg = new THREE.Mesh(
-      new THREE.BoxGeometry(0.035 * s, 0.008 * s, 0.035 * s),
-      i % 2 ? suit : red,
-    );
-    seg.position.z = -(i + 0.5) * 0.035 * s;
-    tail.add(seg);
-  }
-
-  // Arms reach forward to hold on to the rocket.
+  // --- Arms, resting on the hatch rim with gloved hands. ---
   const arms = [];
   for (const x of [-1, 1]) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(x * 0.095 * s, 0.045 * s, 0);
-    shoulder.rotation.set(-1.05, 0, -x * 0.25);
+    shoulder.position.set(x * 0.1 * s, 0.05 * s, 0);
+    shoulder.rotation.set(-0.75, 0, -x * 0.2);
     torso.add(shoulder);
-    const arm = capsule(0.028, 0.1, suit);
-    arm.position.y = -0.065 * s;
-    shoulder.add(arm);
-    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.033 * s, 10, 8), shade);
-    glove.position.y = -0.135 * s;
-    shoulder.add(glove);
+    const upper = capsule(0.03, 0.06, suit);
+    upper.position.y = -0.05 * s;
+    shoulder.add(upper);
+    // Accordion folds of the sleeve.
+    for (const y of [-0.035, -0.06]) {
+      const fold = ring(0.031, 0.006, suit);
+      fold.position.y = y * s;
+      shoulder.add(fold);
+    }
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.1 * s;
+    elbow.rotation.x = -0.9;
+    shoulder.add(elbow);
+    const fore = capsule(0.027, 0.05, suit);
+    fore.position.y = -0.04 * s;
+    elbow.add(fore);
+    const cuff = ring(0.03, 0.008, steel);
+    cuff.position.y = -0.075 * s;
+    elbow.add(cuff);
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.03 * s, 12, 10), shade);
+    glove.scale.set(1, 1.15, 0.8);
+    glove.position.y = -0.1 * s;
+    elbow.add(glove);
+    const thumb = capsule(0.01, 0.018, shade);
+    thumb.position.set(-x * 0.022 * s, -0.095 * s, 0.012 * s);
+    thumb.rotation.z = x * 0.6;
+    elbow.add(thumb);
     arms.push(shoulder);
   }
 
-  // Legs astride the hull, knees bent, boots hanging at the sides.
-  for (const x of [-1, 1]) {
-    const hip = new THREE.Group();
-    hip.position.set(x * 0.07 * s, 0.17 * s, -0.04 * s);
-    hip.rotation.set(-1.1, 0, x * 0.75);
-    root.add(hip);
-    const thigh = capsule(0.035, 0.09, suit);
-    thigh.position.y = -0.06 * s;
-    hip.add(thigh);
-    const knee = new THREE.Group();
-    knee.position.y = -0.12 * s;
-    knee.rotation.x = 1.5;
-    hip.add(knee);
-    const shin = capsule(0.032, 0.08, suit);
-    shin.position.y = -0.05 * s;
-    knee.add(shin);
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.06 * s, 0.05 * s, 0.085 * s), navy);
-    boot.position.set(0, -0.11 * s, 0.015 * s);
-    knee.add(boot);
-  }
-
   root.traverse((o) => {
-    if (o.isMesh) o.castShadow = true;
+    if (o.isMesh && o !== glass) o.castShadow = true;
   });
 
   root.userData.animate = (t, moving) => {
-    // Looks around a little, the scarf flaps harder in flight.
-    head.rotation.y = Math.sin(t * 0.9) * 0.25;
-    head.rotation.x = Math.sin(t * 1.3) * 0.06;
-    const flap = moving ? 1 : 0.35;
-    tail.rotation.x = -0.2 + Math.sin(t * 14) * 0.25 * flap;
-    tail.rotation.y = -0.7 + Math.sin(t * 9) * 0.3 * flap;
+    // Looks around a little; leans into the flight.
+    head.rotation.y = Math.sin(t * 0.9) * 0.3;
+    head.rotation.x = Math.sin(t * 1.3) * 0.05;
+    torso.rotation.x = 0.06 + (moving ? 0.08 : 0);
     tip.rotation.y = t * 2;
+    tip.material.emissiveIntensity = 0.7 + Math.sin(t * 5) * 0.3;
     arms.forEach((a, i) => {
-      a.rotation.x = -1.05 + Math.sin(t * 3 + i) * 0.04;
+      a.rotation.x = -0.75 + Math.sin(t * 3 + i) * 0.03;
     });
   };
   return root;
