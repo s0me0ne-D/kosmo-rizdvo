@@ -325,6 +325,7 @@ export class Game {
       return;
     }
     this.powerUps.end(); // a power-up does not survive losing a life
+    this.items.releasePull(); // candies flying to the rocket fall back to their cells
     this.player.reset(this.startCell);
     this.player.invulnerable = CONFIG.player.invulnerableTime;
     this.playerView.snap(this.player);
@@ -461,10 +462,10 @@ export class Game {
           this.player.update(dt);
           this.score.update(dt);
           this.items.collectAt(this.player.x, this.player.y);
-          if (this.powerUps.is(POWER.MAGNET)) {
-            const m = CONFIG.powerUps.magnet;
-            this.items.attract(this.player.pos, m.radius, dt, m.pullTime);
-          }
+          // Magnet: pull items in. When it runs out, items already in flight still
+          // arrive (otherwise they would hang half-way, stuck to the rocket).
+          const m = CONFIG.powerUps.magnet;
+          this.items.attract(this.player.pos, this.powerUps.is(POWER.MAGNET) ? m.radius : -1, dt, m.pullTime);
           this.powerUps.update(dt, {
             player: this.player,
             items: this.items,
