@@ -92,6 +92,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - A hit Koliuchka is stunned for 3 s (stars, harmless), then vanishes to the nest and is back 8 s after the hit; +100 points. Svarliuk loses 1 health (3 hits defeat him, +1000). Events `shoot` and `enemyHit`.
   - Look: spinning striped candy cane with a sparkly trail (`src/render/ProjectilesView.js`), a small red launcher on the rocket.
   - DEV key B removed; DEV key L gives the launcher right away.
+  - Speed tuning (PR #18, Denis: everything too fast): rocket 4.8 cells/s in round 1 (+0.1 per round, max 5.6; was a flat 6); Koliuchky 2.3 cells/s (+0.15 per round, max 3.6; was 2.6 → 3.8). Enemies go from ~48% to ~64% of the rocket's speed, like the gradual per-level ramp of classic maze-chase games.
 
 ## Stage E. Mobile controls, sound, menus
 

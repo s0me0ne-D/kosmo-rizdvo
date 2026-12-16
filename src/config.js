@@ -40,7 +40,12 @@ export const CONFIG = {
 
   // --- Balance (used from later steps) ---
   player: {
-    speed: 6, // cells per second while gliding one step
+    // Cells per second while gliding one step. Like classic maze-chase games,
+    // both the rocket and the enemies start slow and speed up a little every
+    // round, with a cap, and the rocket always stays clearly faster.
+    speed: 4.8,
+    speedPerRound: 0.1,
+    maxSpeed: 5.6,
     holdToRepeat: true, // holding a direction key keeps stepping cell by cell
     repeatDelay: 0.3, // seconds a key must be held before steps repeat
     startLives: 3,
@@ -57,12 +62,12 @@ export const CONFIG = {
     boss: 1000, // for defeating Svarliuk
   },
   enemies: {
-    // Cells per second. The player steps one cell per key press (6 cells/s while
-    // a key is held). Round 1 is gentle; every round adds speedPerRound up to
-    // maxSpeed, so the game gets harder gradually (Denis: round 1 was too hard).
-    speed: 2.6,
-    speedPerRound: 0.2,
-    maxSpeed: 3.8,
+    // Cells per second. Round 1 is gentle (about half the rocket's speed); every
+    // round adds speedPerRound up to maxSpeed (about 2/3 of the rocket's top
+    // speed), so the game gets harder gradually without becoming unfair.
+    speed: 2.3,
+    speedPerRound: 0.15,
+    maxSpeed: 3.6,
     hitDistance: 0.45, // cells between centres that count as a touch (models are smaller now)
     firstExitDelay: 3, // seconds in the nest at the start of a round / after a hit
     releaseInterval: 5, // seconds between nest exits
