@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const FUR = 0x9be22d; // Svarliuk's lime fur (same as BossView)
 const FUR_DARK = 0x7cc21f;
@@ -133,7 +134,7 @@ function makeLeg(radius, height) {
   }
   geo.computeVertexNormals();
   const shin = new THREE.Mesh(geo, fur);
-  shin.position.y = height / 2 + radius * 0.4;
+  shin.position.y = height / 2 + radius * 4; // starts inside the boot
   g.add(shin);
 
   // Shaggy fur: soft clumps hanging all over the leg, in two shades.
@@ -145,7 +146,7 @@ function makeLeg(radius, height) {
   const e = new THREE.Euler();
   for (let i = 0; i < CLUMPS; i++) {
     const a = Math.random() * Math.PI * 2;
-    const y = radius * 0.9 + Math.random() * height;
+    const y = radius * 5.6 + Math.random() * (height - radius * 4.7);
     q.setFromEuler(e.set(Math.random() * 0.6, -a, 0.35));
     const sc = 0.7 + Math.random() * 0.6;
     m.compose(new THREE.Vector3(Math.cos(a) * radius * 0.95, y, Math.sin(a) * radius * 0.95), q, new THREE.Vector3(sc, sc * 1.8, sc));
@@ -153,18 +154,25 @@ function makeLeg(radius, height) {
   }
   g.add(...shades);
 
-  // Big furry foot pointing away from the camera, with three dark claws.
-  const foot = new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 1.35, 1), fur);
-  foot.scale.set(1.05, 0.55, 1.7);
-  foot.position.set(0, radius * 0.45, -radius * 0.9);
-  g.add(foot);
-  const clawMat = new THREE.MeshStandardMaterial({ color: 0x3a2a14, roughness: 0.6 });
-  for (const side of [-1, 0, 1]) {
-    const claw = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.18, radius * 0.5, 6), clawMat);
-    claw.rotation.x = -Math.PI / 2;
-    claw.position.set(side * radius * 0.55, radius * 0.3, -radius * 3.0);
-    g.add(claw);
-  }
+  // A red Christmas boot: shaft, toe pointing away from the camera, black
+  // sole, a fluffy white cuff and a little golden bell.
+  const red = new THREE.MeshStandardMaterial({ color: 0xc8202e, roughness: 0.55 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xf8f8f4, roughness: 1, flatShading: true });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.15, radius * 1.2, radius * 4.4, 16), red);
+  shaft.position.y = radius * 2.4;
+  const toe = new THREE.Mesh(new RoundedBoxGeometry(radius * 2.3, radius * 1.3, radius * 3.6, 4, radius * 0.6), red);
+  toe.position.set(0, radius * 0.8, -radius * 1.1);
+  const sole = new THREE.Mesh(new RoundedBoxGeometry(radius * 2.45, radius * 0.35, radius * 3.8, 2, radius * 0.15), new THREE.MeshStandardMaterial({ color: 0x1d1a1a, roughness: 0.8 }));
+  sole.position.set(0, radius * 0.18, -radius * 1.1);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.2, radius * 0.45, 8, 20), white);
+  cuff.rotation.x = Math.PI / 2;
+  cuff.position.y = radius * 4.6;
+  const bell = new THREE.Mesh(
+    new THREE.SphereGeometry(radius * 0.32, 12, 8),
+    new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 0.7, roughness: 0.3, emissive: 0x553300, emissiveIntensity: 0.4 }),
+  );
+  bell.position.set(0, radius * 4.0, radius * 1.3); // on the heel, facing the camera
+  g.add(shaft, toe, sole, cuff, bell);
   g.traverse((o) => {
     if (o.isMesh) o.castShadow = true;
   });
@@ -243,7 +251,7 @@ export class InfoScene {
         .addScaledVector(away, (centerScreenY + sy) / Math.sin(elev));
 
     // The text: a flat sheet on the snow, stretched along the view so it reads straight.
-    const sheetW = viewW * (this.portrait ? 0.58 : 0.56);
+    const sheetW = viewW * (this.portrait ? 0.52 : 0.56);
     const sheetH = viewH * 0.78;
     const px = 1400;
     const canvas = snowTextCanvas(px, Math.round((px * sheetH) / sheetW));
@@ -262,15 +270,15 @@ export class InfoScene {
 
     // Svarliuk's legs at the screen edges, tall enough to leave the top of the screen.
     this.legs = new THREE.Group();
-    const radius = viewW * (this.portrait ? 0.06 : 0.05);
+    const radius = viewW * 0.05;
     const footY = -viewH * 0.3;
     const height = (viewH * 1.0) / Math.cos(elev) + radius * 4;
     const yaw = Math.atan2(this.cam.dir.x, this.cam.dir.z);
     this.legParts = [];
     for (const side of [-1, 1]) {
       const leg = makeLeg(radius, height);
-      leg.rotation.y = yaw + side * 0.08;
-      leg.position.copy(toGround(side * (viewW / 2 - radius * 1.2), footY));
+      leg.rotation.y = yaw - side * 0.45; // toes turned a little outwards, so the boots show
+      leg.position.copy(toGround(side * (viewW / 2 - radius * 1.9), footY));
       leg.userData.base = leg.position.clone();
       this.legs.add(leg);
       this.legParts.push(leg);

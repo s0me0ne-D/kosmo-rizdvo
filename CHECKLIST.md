@@ -104,7 +104,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 - [x] **Snow everywhere and the how-to-play page** (2026-12-16, PR #22, Denis's request)
   - The whole ground around the square is snow (a large snow field), so there is no empty space on screen; snowflakes land on it.
   - An "i" button (or the I key) pauses the game and slides the camera to the left, where the rules are written in the snow. "← До гри" (or Esc / I) slides back and resumes.
-  - On that page Svarliuk stands over the view: only his furry lime legs are seen at the screen edges, the camera is behind him. Clicking (or dragging) on the snow leaves a yellow mark there. A joke, no anatomy shown.
+  - On that page Svarliuk stands over the view: only his furry lime legs in red Christmas boots (white cuffs, a golden bell) are seen at the screen edges, the camera is behind him. Clicking (or dragging) on the snow leaves a yellow mark there. A joke, no anatomy shown.
 
 ## Stage E. Mobile controls, sound, menus
 
