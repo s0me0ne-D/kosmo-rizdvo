@@ -139,6 +139,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - `audio/Music.js`: a look-ahead note scheduler with two tracks and 1 s crossfades. The main track is "Shchedryk" by Mykola Leontovych (public domain), arranged for bells over the ostinato with the descending bass and sleigh bells. The boss track is an original tense loop on the same motif with drums. The boss music plays while Svarliuk is on the board.
   - Audio starts after the first click, tap or key (browser rule). Music is quieter in the menu, on pause and on the info page, and stops at game over.
   - Follow-up (PR #34, Denis's request): the info page has a sound for Svarliuk's stream on the snow. Three looping noise layers with wobbling filters (`Synth.loop`) make the splashing stream, its low body and the hiss of melting snow. They start when the stream lands, and the hiss fades a moment after it stops. InfoScene reports `peeStart` and `peeStop` on the EventBus.
+  - Follow-up (PR #35): the stream sound has been remade, because Denis said the filtered noise did not sound like peeing. It is now real liquid synthesis (`Synth.waterBuffer`): about 420 tiny bubble blips per second, each a short sine whose pitch rises as it collapses, plus occasional bigger gulps over a soft rush. They are computed once into a seamless 3 s loop and played as two detuned layers with a faint melting hiss.
   - Mute button 🔊/🔇 at the top left (below the pause button on touch screens) and the M key; the choice is kept in localStorage.
 - [ ] Step 15. Menu, pause, game over
 

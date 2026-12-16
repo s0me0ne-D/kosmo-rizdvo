@@ -147,6 +147,79 @@ export class Synth {
     };
   }
 
+  /**
+   * A seamless loop of running water, made the way real liquid sound is made:
+   * hundreds of tiny air bubbles, each a short sine "blip" whose pitch rises
+   * as it collapses (after Farnell, "Designing Sound"), over a soft rush.
+   * Computed once and cached.
+   */
+  waterBuffer(seconds = 3) {
+    if (this.water) return this.water;
+    const c = this.ctx;
+    const rate = c.sampleRate;
+    const n = Math.floor(seconds * rate);
+    const buf = c.createBuffer(1, n, rate);
+    const d = buf.getChannelData(0);
+    const bubbles = Math.floor(seconds * 420);
+    for (let b = 0; b < bubbles; b++) {
+      const start = Math.floor(Math.random() * n);
+      // Mostly small bubbles (high pitch), now and then a bigger gulp.
+      const big = Math.random() < 0.12;
+      const f0 = big ? 350 + Math.random() * 500 : 900 + Math.pow(Math.random(), 1.6) * 2600;
+      const tau = (big ? 0.012 : 0.004) + Math.random() * 0.006; // decay, s
+      const rise = 8 + Math.random() * 14; // how fast the pitch climbs
+      const amp = (big ? 0.5 : 0.22) * (0.3 + Math.random() * 0.7);
+      const len = Math.floor(tau * 5 * rate);
+      let phase = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / rate;
+        const f = f0 * (1 + rise * t);
+        phase += (2 * Math.PI * f) / rate;
+        // Wrap around so the loop has no seam.
+        d[(start + i) % n] += Math.sin(phase) * amp * Math.exp(-t / tau);
+      }
+    }
+    // Soft rush underneath: low-passed noise.
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      lp += 0.08 * (Math.random() * 2 - 1 - lp);
+      d[i] += lp * 0.9;
+    }
+    let peak = 0;
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
+    for (let i = 0; i < n; i++) d[i] /= peak;
+    this.water = buf;
+    return buf;
+  }
+
+  /** Plays a looping buffer through a filter; returns { stop(fade) }. */
+  loopBuffer(buffer, { vol = 0.3, freq = 6000, type = 'lowpass', fadeIn = 0.05, rate = 1, out } = {}) {
+    if (!this.ctx) return { stop() {} };
+    const c = this.ctx;
+    const t = c.currentTime;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.playbackRate.value = rate;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + fadeIn);
+    src.connect(f).connect(g).connect(out ?? this.sfx);
+    src.start(t, Math.random() * buffer.duration);
+    return {
+      stop: (fade = 0.15) => {
+        const now = c.currentTime;
+        g.gain.cancelScheduledValues(now);
+        g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + fade);
+        src.stop(now + fade + 0.05);
+      },
+    };
+  }
+
   /** Filtered noise burst (whooshes, snow crunches, drums). */
   noise({ t, vol = 0.3, attack = 0.005, decay = 0.2, freq = 1200, to, q = 1, type = 'bandpass', out } = {}) {
     if (!this.ctx) return;

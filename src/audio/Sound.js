@@ -90,12 +90,14 @@ export class Sound {
     // Info page: Svarliuk's stream on the snow, with a hiss of melting snow.
     bus.on('peeStart', () => {
       this.pee?.forEach((l) => l.stop(0.05));
+      // A steady trickle of water landing in snow, plus a faint hiss of melting.
+      const water = s.waterBuffer();
       this.pee = [
-        s.loop({ vol: 0.22, freq: 2300, q: 0.9, wobble: 600, rate: 7 }),
-        s.loop({ vol: 0.1, freq: 650, q: 1.2, wobble: 150, rate: 3.3 }),
-        s.loop({ vol: 0.05, freq: 6500, type: 'highpass', wobble: 1500, rate: 11, fadeIn: 0.5 }),
+        s.loopBuffer(water, { vol: 0.42, freq: 5200 }),
+        s.loopBuffer(water, { vol: 0.18, freq: 2600, rate: 0.83 }),
+        s.loop({ vol: 0.025, freq: 7000, type: 'highpass', fadeIn: 0.6 }),
       ];
-      s.noise({ vol: 0.25, decay: 0.15, freq: 1800, q: 1 }); // first splash
+      s.noise({ vol: 0.18, decay: 0.12, freq: 1400, q: 0.8 }); // first splash
     });
     bus.on('peeStop', () => {
       this.pee?.forEach((l, i) => l.stop(i === 2 ? 0.8 : 0.18)); // the snow keeps hissing a moment
