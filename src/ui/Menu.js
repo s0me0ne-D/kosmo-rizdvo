@@ -1,15 +1,6 @@
-import { POWER_INFO } from './Hud.js';
-
-const POWER_HINTS = {
-  turbo: 'ракета летить швидше',
-  spirit: 'Колючки лякаються, їх можна збивати',
-  magnet: 'подарунки й цукерки летять до тебе',
-  launcher: 'постріли цукерками-тростинками',
-};
-
 /**
- * Menu screens on top of the live scene: main menu, records, how to play,
- * settings, pause and game over. Plain DOM; every text is set with
+ * Menu screens on top of the live scene: main menu, records, settings,
+ * pause and game over ("Як грати" opens the snow page with the rules). Plain DOM; every text is set with
  * textContent. Screens cross-fade; the keyboard moves the focus with the
  * arrows, Enter presses the focused button and Esc goes back.
  */
@@ -21,7 +12,7 @@ export class Menu {
    * @param {() => void} h.onResume
    * @param {() => void} h.onRestart
    * @param {() => void} h.onMenu
-   * @param {() => void} h.onInfo the snow page with the rules
+   * @param {() => void} h.onInfo "Як грати": the snow page with the rules
    * @param {() => boolean} h.isMuted
    * @param {() => void} h.toggleMute
    * @param {(() => boolean) | null} h.isDpad null when there is no D-pad (no touch screen)
@@ -39,7 +30,6 @@ export class Menu {
 
     this.#main();
     this.#records();
-    this.#howto();
     this.#settings();
     this.#pause();
     this.#gameOver();
@@ -176,7 +166,7 @@ export class Menu {
       this.#list(
         this.#button('Грати', () => this.h.onPlay(), 'primary'),
         this.#button('Рекорди', () => this.show('records')),
-        this.#button('Як грати', () => this.show('howto')),
+        this.#button('Як грати', () => this.h.onInfo()),
         this.#button('Налаштування', () => this.show('settings')),
       ),
     );
@@ -204,48 +194,6 @@ export class Menu {
         table.append(li);
       });
     };
-  }
-
-  #howto() {
-    const s = this.#screen('howto', { title: 'Як грати', className: 'menu-howto', back: () => this.show('main') });
-    const story = el(
-      'p',
-      'menu-story',
-      'Буркотливий Сварлюк і його Колючки хочуть зіпсувати свято. Літай ракетою засніженим Ринком, збирай подарунки, і вони полетять під ялинку. Збереш усі, і раунд пройдено.',
-    );
-    const controls = el('ul', 'menu-controls');
-    const rows = this.h.touch
-      ? [
-          ['Свайп', 'задає напрямок, ракета летить, доки не зміниш його'],
-          ['🚀 Вогонь', 'стріляє, коли є Ракетниця'],
-          ['❚❚', 'пауза'],
-        ]
-      : [
-          ['Стрілки / WASD', 'задають напрямок, ракета летить, доки не зміниш його'],
-          ['Пробіл', 'стріляє, коли є Ракетниця'],
-          ['Esc / P', 'пауза'],
-        ];
-    for (const [key, text] of rows) {
-      const li = el('li');
-      li.append(el('kbd', '', key), el('span', '', text));
-      controls.append(li);
-    }
-    const powers = el('ul', 'menu-powers');
-    for (const [type, info] of Object.entries(POWER_INFO)) {
-      const li = el('li');
-      li.append(el('span', 'menu-power-icon', info.icon), el('b', '', info.label), el('span', '', POWER_HINTS[type]));
-      powers.append(li);
-    }
-    s.el.append(
-      story,
-      controls,
-      el('h3', 'menu-sub', '⭐ Зірки дають силу'),
-      powers,
-      this.#list(
-        this.#button('Правила на снігу', () => this.h.onInfo()),
-        this.#button('Назад', () => this.show('main')),
-      ),
-    );
   }
 
   #settings() {
