@@ -33,7 +33,8 @@ import { ProjectilesView } from '../render/ProjectilesView.js';
 import { EnemyPhases, SPAWN_ORDER, cornerCells } from '../systems/AI.js';
 import { DebugTargets } from '../render/DebugTargets.js';
 import { ITEM } from '../systems/Collectibles.js';
-import { Storage } from './Storage.js';
+import { Menu } from '../ui/Menu.js';
+import { localRecords, addLocalRecord } from '../systems/Records.js';
 import * as THREE from 'three';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { Loop } from './Loop.js';
@@ -92,7 +93,7 @@ export class Game {
     this.score = new Score(bus);
     this.hud = new Hud(ui, bus, () => this.rocketScreenPos());
     this.sound = new Sound(bus);
-    this.soundButton = new SoundButton(ui, this.sound);
+    this.soundButton = new SoundButton(ui, this.sound, () => this.menu?.refresh());
     // Phones and tablets: swipes on the canvas plus on-screen buttons.
     this.touch = isTouchDevice();
     document.body.classList.toggle('touch', this.touch);
@@ -107,6 +108,19 @@ export class Game {
         onLayout: () => this.#fitCamera(),
       });
     }
+    this.menu = new Menu(ui, {
+      onPlay: () => this.play(),
+      onResume: () => this.togglePause(),
+      onRestart: () => this.restart(),
+      onMenu: () => this.fsm.set(STATES.MENU),
+      onInfo: () => this.#leaveMenu(() => this.openInfo()),
+      isMuted: () => this.sound.muted,
+      toggleMute: () => this.soundButton.toggle(this.sound),
+      isDpad: this.touchControls ? () => this.touchControls.dpad : null,
+      toggleDpad: () => this.touchControls?.toggleDpad(),
+      touch: this.touch,
+      records: () => localRecords(),
+    });
     this.lives = CONFIG.player.startLives;
     this.nextLifeAt = CONFIG.player.extraLifeEvery;
     this.roundNumber = 1;
@@ -400,10 +414,18 @@ export class Game {
 
     this.fsm
       .add(STATES.MENU, {
+        // The menu sits on top of a fresh board while the view circles it.
         enter: () => {
-          this.worldVisible = false;
-          overlay.show('Космо-Різдво', this.touch ? 'Торкнись, щоб почати' : 'Натисни будь-яку клавішу', { blink: true });
+          overlay.hide();
+          this.leavingMenu = false;
+          this.newGame();
+          this.worldVisible = true;
+          this.hud.visible = false;
+          this.camera.startOrbit();
+          this.menu.show('main');
         },
+        exit: () => this.menu.hide(),
+        render: renderWorld,
       })
       .add(STATES.PLAYING, {
         enter: (prev) => {
@@ -411,7 +433,7 @@ export class Game {
           overlay.hide();
           // The key that started or resumed the game must not move the rocket.
           this.input.clear();
-          if (prev === STATES.MENU || prev === STATES.GAME_OVER) this.newGame();
+          if (prev === STATES.MENU) this.newGame();
         },
         update: (dt) => {
           const cmd = this.input.consume();
@@ -448,7 +470,8 @@ export class Game {
         render: renderWorld,
       })
       .add(STATES.PAUSED, {
-        enter: () => overlay.show('Пауза', this.touch ? 'Торкнись, щоб продовжити' : 'Натисни Esc або P, щоб продовжити'),
+        enter: () => this.menu.show('pause'),
+        exit: () => this.menu.hide(),
         render: renderWorld,
       })
       .add(STATES.ROUND_WIN, {
@@ -472,6 +495,7 @@ export class Game {
           overlay.hide();
           this.hud.visible = false;
           this.infoButtons.mode = 'none';
+          this.infoButtons.back.textContent = this.infoReturn === STATES.MENU ? '← До меню' : '← До гри';
           this.info.open(Math.max(this.grid.worldWidth, this.grid.worldDepth), () => {
             if (this.fsm.is(STATES.INFO)) this.infoButtons.mode = 'info';
           });
@@ -480,38 +504,27 @@ export class Game {
       })
       .add(STATES.GAME_OVER, {
         enter: () => {
-          this.gameOverAt = performance.now();
-          const best = Storage.get('best', 0);
-          const isRecord = this.score.total > best;
-          if (isRecord) Storage.set('best', this.score.total);
-          overlay.show(
-            'Кінець гри',
-            `Очки: ${this.score.total} · Раунд: ${this.roundNumber}`,
-            {
-              extra: isRecord ? 'Новий рекорд!' : `Твій рекорд: ${best}`,
-              button: 'Ще раз',
-            },
-          );
-          bus.emit('gameOver', { score: this.score.total, round: this.roundNumber });
+          const score = this.score.total;
+          const round = this.roundNumber;
+          const best = addLocalRecord(score, round);
+          const isRecord = score > best;
+          this.hud.visible = false;
+          // A short look at the board where it ended, then the screen fades in.
+          clearTimeout(this.gameOverTimer);
+          this.gameOverTimer = setTimeout(() => {
+            if (this.fsm.is(STATES.GAME_OVER)) this.menu.show('gameover', { score, round, best: Math.max(best, score), isRecord });
+          }, 700);
+          bus.emit('gameOver', { score, round });
+        },
+        exit: () => {
+          clearTimeout(this.gameOverTimer);
+          this.menu.hide();
         },
         render: renderWorld,
       });
   }
 
   #bindInput() {
-    const startFromScreen = () => {
-      if (this.fsm.is(STATES.MENU)) {
-        this.fsm.set(STATES.PLAYING);
-        return true;
-      }
-      if (this.fsm.is(STATES.GAME_OVER)) {
-        // Short guard so a key still held at the moment of death doesn't skip the screen.
-        if (performance.now() - this.gameOverAt > 800) this.fsm.set(STATES.PLAYING);
-        return true;
-      }
-      return false;
-    };
-
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (this.fsm.is(STATES.INFO)) {
@@ -522,8 +535,9 @@ export class Game {
         this.soundButton.toggle(this.sound);
         return;
       }
+      if (this.menu.handleKey(e)) return;
+      if (this.leavingMenu || !this.fsm.is(STATES.PLAYING)) return;
       if (e.code === 'KeyI' && this.openInfo()) return;
-      if (startFromScreen()) return;
       if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause();
       // DEV only: show where each Koliuchka is heading.
       if (import.meta.env.DEV && e.code === 'KeyG') this.debugTargets?.toggle();
@@ -533,18 +547,10 @@ export class Game {
       if (import.meta.env.DEV && e.code === 'KeyX' && this.fsm.is(STATES.PLAYING) && !this.powerUps.star) this.powerUps.timer = 0;
     });
 
-    this.overlay.onClick(() => {
-      if (startFromScreen()) return;
-      if (this.fsm.is(STATES.PAUSED)) this.togglePause();
-    });
-    this.overlay.onButton(() => {
-      if (this.fsm.is(STATES.GAME_OVER)) this.fsm.set(STATES.PLAYING);
-    });
-
     bus.on('score', ({ total }) => this.#checkExtraLife(total));
     // The "i" button is there on the menu, in the game and on pause.
     bus.on('stateChange', ({ to }) => {
-      if (to !== STATES.INFO) this.infoButtons.mode = [STATES.MENU, STATES.PLAYING, STATES.PAUSED].includes(to) ? 'game' : 'none';
+      if (to !== STATES.INFO) this.infoButtons.mode = [STATES.PLAYING, STATES.PAUSED].includes(to) ? 'game' : 'none';
       if (this.touchControls) this.touchControls.active = to === STATES.PLAYING;
     });
 
@@ -604,6 +610,29 @@ export class Game {
       if (this.infoReturn !== STATES.MENU) this.hud.visible = true;
       this.fsm.set(this.infoReturn);
     });
+  }
+
+  /** "Грати" in the main menu: the view glides back over the board, then the game starts. */
+  play() {
+    this.#leaveMenu(() => this.fsm.set(STATES.PLAYING));
+  }
+
+  /** Hides the menu and waits for the fly-around to settle before `then`. */
+  #leaveMenu(then) {
+    if (!this.fsm.is(STATES.MENU) || this.leavingMenu) return;
+    this.leavingMenu = true;
+    this.menu.hide();
+    this.camera.stopOrbit(() => {
+      this.leavingMenu = false;
+      if (this.fsm.is(STATES.MENU)) then();
+    });
+  }
+
+  /** "Заново" on pause and "Ще раз" after game over: a new game right away. */
+  restart() {
+    this.newGame();
+    this.hud.visible = true;
+    this.fsm.set(STATES.PLAYING);
   }
 
   togglePause() {

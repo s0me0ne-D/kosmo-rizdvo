@@ -6,8 +6,10 @@ export class SoundButton {
   /**
    * @param {HTMLElement} root UI layer
    * @param {import('../audio/Sound.js').Sound} sound
+   * @param {() => void} [onChange] called after every switch (the settings screen shows it too)
    */
-  constructor(root, sound) {
+  constructor(root, sound, onChange = () => {}) {
+    this.onChange = onChange;
     this.el = document.createElement('button');
     this.el.type = 'button';
     this.el.className = 'sound-btn';
@@ -17,6 +19,7 @@ export class SoundButton {
       e.stopPropagation();
       this.el.blur();
       this.#show(sound.toggleMute());
+      this.onChange();
     });
     root.append(this.el);
   }
@@ -32,5 +35,6 @@ export class SoundButton {
   /** Keyboard shortcut path: flip and refresh the icon. */
   toggle(sound) {
     this.#show(sound.toggleMute());
+    this.onChange();
   }
 }

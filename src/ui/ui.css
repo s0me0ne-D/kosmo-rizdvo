@@ -10,7 +10,6 @@
   text-align: center;
   background: rgba(10, 16, 48, 0.55);
   pointer-events: auto;
-  cursor: pointer;
   transition: opacity 0.25s ease;
   user-select: none;
 }
@@ -72,4 +71,283 @@
 .overlay-btn:focus-visible {
   outline: 3px solid #ffc94a;
   outline-offset: 3px;
+}
+
+/* ---- Menu screens (main menu, records, how to play, settings, pause, game over) ---- */
+.menu {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: 'Rubik', system-ui, sans-serif;
+  color: #f3f1ea;
+  user-select: none;
+}
+.menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(8, 12, 40, 0.25) 0%, rgba(8, 12, 40, 0.72) 75%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.menu.open::before {
+  opacity: 1;
+}
+.menu-screen {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(520px, calc(100% - 32px));
+  max-height: calc(100% - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  padding: clamp(18px, 4vw, 32px);
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: rgba(14, 22, 62, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -46%) scale(0.98);
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s linear 0.3s;
+}
+.menu-screen.shown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.3s ease 0.08s, transform 0.3s ease 0.08s, visibility 0s;
+}
+/* Touch screens: keep the panels clear of the sound button in the top left. */
+.touch .menu-screen {
+  top: calc(50% + 44px);
+  max-height: calc(100% - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.menu-main {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.menu-logo {
+  margin: 0 0 8px;
+  display: flex;
+  flex-direction: column;
+  line-height: 0.95;
+  font-size: clamp(44px, 11vw, 92px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.menu-logo-a {
+  color: #f3f1ea;
+  text-shadow: 0 4px 0 #6c7fb8, 0 0 30px rgba(160, 190, 255, 0.45);
+}
+.menu-logo-b {
+  color: #ffc94a;
+  text-shadow: 0 4px 0 #b0452a, 0 0 34px rgba(255, 201, 74, 0.55);
+}
+.menu-tagline {
+  margin: 0 auto 22px;
+  max-width: 30ch;
+  font-size: clamp(15px, 2.6vw, 18px);
+  color: #dfe6ff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.menu-title {
+  margin: 0 0 16px;
+  font-size: clamp(30px, 6vw, 46px);
+  color: #ffc94a;
+  text-shadow: 0 0 22px rgba(255, 201, 74, 0.4);
+}
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: min(300px, 100%);
+  margin: 18px auto 0;
+}
+.menu-btn {
+  min-height: 50px;
+  padding: 0 22px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 25px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f1ea;
+  font: 600 clamp(17px, 2.8vw, 20px) / 1 'Rubik', system-ui, sans-serif;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.menu-btn.primary {
+  background: #e8384f;
+  border-color: #ff6a7d;
+  color: #fff;
+}
+.menu-btn:focus {
+  outline: none;
+}
+.menu-btn:hover,
+.menu-btn:focus-visible,
+.menu-btn:focus {
+  background: rgba(255, 255, 255, 0.18);
+  transform: scale(1.04);
+  box-shadow: 0 0 0 3px #ffc94a;
+}
+.menu-btn.primary:hover,
+.menu-btn.primary:focus {
+  background: #ff4d63;
+}
+.menu-btn.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.menu-btn.toggle b {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.menu-btn.toggle b.on {
+  background: #2e8a3a;
+}
+.menu-btn.toggle b.off {
+  background: rgba(255, 255, 255, 0.16);
+}
+.menu-note,
+.menu-story {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #c9d2f2;
+}
+.menu-story {
+  margin: 0 0 14px;
+  font-size: 16px;
+  color: #f3f1ea;
+  text-align: left;
+}
+.menu-sub {
+  margin: 16px 0 8px;
+  font-size: 18px;
+  color: #ffc94a;
+  text-align: left;
+}
+.menu-records,
+.menu-controls,
+.menu-powers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.menu-records {
+  counter-reset: rec;
+}
+.menu-records li {
+  counter-increment: rec;
+  display: grid;
+  grid-template-columns: 2.2em 1fr auto auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-variant-numeric: tabular-nums;
+}
+.menu-records li::before {
+  content: counter(rec) '.';
+  color: #9aa6d8;
+}
+.menu-records li:first-child b {
+  color: #ffc94a;
+}
+.menu-records li span,
+.menu-records li time {
+  color: #c9d2f2;
+  font-size: 14px;
+}
+.menu-records .menu-records-empty {
+  display: block;
+  text-align: center;
+  color: #c9d2f2;
+}
+.menu-records .menu-records-empty::before {
+  content: none;
+}
+.menu-controls li,
+.menu-powers li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.menu-controls kbd {
+  flex: none;
+  min-width: 6.5em;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.25);
+  font: 600 14px/1.3 'Rubik', system-ui, sans-serif;
+  text-align: center;
+}
+.menu-powers b {
+  flex: none;
+  color: #ffc94a;
+}
+.menu-powers span:last-child {
+  color: #c9d2f2;
+}
+.menu-power-icon {
+  flex: none;
+  width: 1.6em;
+  font-size: 20px;
+  text-align: center;
+}
+.menu-score {
+  margin: 0;
+  font-size: clamp(44px, 10vw, 72px);
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 26px rgba(255, 201, 74, 0.5);
+}
+.menu-stats {
+  margin: 4px 0 0;
+  color: #c9d2f2;
+  font-size: 17px;
+}
+.menu-badge {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 6px 16px;
+  border-radius: 16px;
+  background: #ffc94a;
+  color: #3a2300;
+  font-weight: 800;
+}
+.menu-badge[hidden] {
+  display: none;
+}
+.menu-slot:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu-badge {
+    animation: badge 1.2s ease-in-out infinite;
+  }
+  .menu-main.shown .menu-logo-b {
+    animation: glow 3s ease-in-out infinite;
+  }
+}
+@keyframes badge {
+  50% {
+    transform: scale(1.08);
+  }
+}
+@keyframes glow {
+  50% {
+    text-shadow: 0 4px 0 #b0452a, 0 0 50px rgba(255, 201, 74, 0.85);
+  }
 }

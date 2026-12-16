@@ -141,7 +141,13 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - Follow-up (PR #34, Denis's request): the info page has a sound for Svarliuk's stream on the snow. Three looping noise layers with wobbling filters (`Synth.loop`) make the splashing stream, its low body and the hiss of melting snow. They start when the stream lands, and the hiss fades a moment after it stops. InfoScene reports `peeStart` and `peeStop` on the EventBus.
   - Follow-up (PR #35): the stream now plays Denis's own recording (`public/audio/pee.mp3`, 120 KB). It is a 10 s mono clip from his 30 s file, high-passed, loudness-normalized and cross-faded at the seam so it loops without a click. It loads after the first user gesture and loops while the mouse or finger is held, with a short fade on release. Until it has loaded, a synthesized trickle plays instead (`Synth.waterBuffer`: hundreds of bubble blips with rising pitch).
   - Mute button 🔊/🔇 at the top left (below the pause button on touch screens) and the M key; the choice is kept in localStorage.
-- [ ] Step 15. Menu, pause, game over
+- [x] Step 15. Menu, pause, game over (PR #36)
+  - `src/ui/Menu.js`: main menu over the live board while the camera slowly circles it ("Грати", "Рекорди", "Як грати", "Налаштування"); "Грати" glides the view back and starts the game.
+  - Records: local top 10 of this device (`src/systems/Records.js`, localStorage); the world table comes in step 17.
+  - How to play: short story, controls (touch or keyboard), the four power-ups with icons, and a link to the snow page with the rules.
+  - Settings: sound on/off and, on touch screens, the D-pad; both stay in sync with the corner buttons.
+  - Pause: "Продовжити", "Заново", "В меню". Game over: score, round, personal record or "Новий рекорд!", "Ще раз", "В меню", and an empty slot for the name field (step 17).
+  - Screens cross-fade; arrows/WASD move the focus, Enter presses, Esc goes back (or resumes from pause); taps work everywhere.
 
 ## Stage F. Supabase leaderboard
 
