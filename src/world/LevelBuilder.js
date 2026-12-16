@@ -17,8 +17,9 @@ function rng(seed) {
 }
 
 /**
- * Old-town paving: rows of rounded stones with a light dusting of snow,
- * drawn on a canvas. One texture covers 2×2 cells.
+ * Old-town paving: rows of rounded stones under a light, even dusting of
+ * snow, drawn on a canvas in low contrast so it stays calm while playing.
+ * One texture covers 2×2 cells.
  */
 function cobbleTexture() {
   const size = 512;
@@ -26,30 +27,30 @@ function cobbleTexture() {
   c.width = c.height = size;
   const ctx = c.getContext('2d');
   const rand = rng(7);
-  ctx.fillStyle = '#5c5f6c'; // joints between the stones
+  ctx.fillStyle = '#a9adb8'; // joints between the stones, close to the stone colour
   ctx.fillRect(0, 0, size, size);
-  const rows = 10;
+  const rows = 8;
   const h = size / rows;
   for (let r = 0; r < rows; r++) {
     let x = r % 2 ? -h * 0.6 : 0;
     while (x < size) {
       const w = h * (0.9 + rand() * 0.7);
-      const shade = 140 + Math.floor(rand() * 40);
-      const warm = Math.floor(rand() * 12);
+      const shade = 186 + Math.floor(rand() * 12); // low contrast, so it does not flicker
+      const warm = Math.floor(rand() * 5);
       ctx.fillStyle = `rgb(${shade + warm}, ${shade}, ${shade + 12 - warm})`;
       ctx.beginPath();
-      ctx.roundRect(x + 3, r * h + 3, w - 6, h - 6, 10);
+      ctx.roundRect(x + 2, r * h + 2, w - 4, h - 4, 14);
       ctx.fill();
       x += w;
     }
   }
   // Snow dust: soft white patches, heavier in the stone joints.
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 40; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const rad = 6 + rand() * 28;
+    const rad = 40 + rand() * 60;
     const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    g.addColorStop(0, 'rgba(244, 248, 255, 0.75)');
+    g.addColorStop(0, 'rgba(244, 248, 255, 0.35)');
     g.addColorStop(1, 'rgba(244, 248, 255, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
@@ -104,6 +105,95 @@ function snowDrifts(grid, rand) {
   return mesh;
 }
 
+// Pastel facades like the townhouses of an old market square.
+const FACADES = [0xf2c57c, 0xe8a27c, 0xa8d5ba, 0xf4b6c2, 0x9fc3e7, 0xf6e3a1, 0xd9b8e8, 0xf0d2b0];
+
+/** Facade with two lit windows; `lit` = emissive map (only the panes glow). */
+function facadeTextures() {
+  const w = 128;
+  const draw = (lit) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = w;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = lit ? '#000' : '#fff'; // white is tinted by each house's colour
+    ctx.fillRect(0, 0, w, w);
+    if (!lit) {
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; // plinth
+      ctx.fillRect(0, w * 0.82, w, w * 0.18);
+    }
+    for (const x of [0.2, 0.6]) {
+      if (!lit) {
+        ctx.fillStyle = '#5a3b2a'; // frame
+        ctx.fillRect(w * x - 3, w * 0.28 - 3, w * 0.2 + 6, w * 0.34 + 6);
+      }
+      ctx.fillStyle = lit ? '#ffcf73' : '#ffe2a0';
+      ctx.fillRect(w * x, w * 0.28, w * 0.2, w * 0.34);
+      ctx.fillStyle = lit ? '#000' : '#5a3b2a'; // window cross
+      ctx.fillRect(w * x + w * 0.09, w * 0.28, 3, w * 0.34);
+      ctx.fillRect(w * x, w * 0.43, w * 0.2, 3);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { map: draw(false), emissiveMap: draw(true) };
+}
+
+/** Gable roof (triangular prism, ridge along x) with snow on it, centred on the origin. */
+function roofGeometry(width, depth, height) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-depth / 2, 0);
+  shape.lineTo(depth / 2, 0);
+  shape.lineTo(0, height);
+  shape.closePath();
+  const g = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+  g.translate(0, 0, -width / 2);
+  g.rotateY(Math.PI / 2); // extrusion along x
+  return g;
+}
+
+/** Little townhouses for the inner maze blocks: pastel walls, lit windows, snowy gable roofs. */
+function houses(grid, cells, rand) {
+  const s = grid.cellSize;
+  const group = new THREE.Group();
+  if (!cells.length) return group;
+  const { map, emissiveMap } = facadeTextures();
+  const side = new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: 0xffc46b, emissiveIntensity: 0.9, roughness: 0.85 });
+  const plain = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const body = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.92 * s, 1, 0.92 * s),
+    [side, side, plain, plain, side, side], // +x, -x, top, bottom, +z, -z
+    cells.length,
+  );
+  const roof = new THREE.InstancedMesh(
+    roofGeometry(0.98 * s, 1.0 * s, 0.3 * s),
+    new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 1 }),
+    cells.length,
+  );
+  const wall = new Set(cells.map((c) => `${c.x},${c.y}`));
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  cells.forEach((c, i) => {
+    const p = grid.toWorld(c.x, c.y);
+    const h = (0.42 + rand() * 0.14) * s; // uneven heights, like a real street
+    m.compose(new THREE.Vector3(p.x, h / 2, p.z), q, new THREE.Vector3(1, h, 1));
+    body.setMatrixAt(i, m);
+    body.setColorAt(i, new THREE.Color(FACADES[Math.floor(rand() * FACADES.length)]));
+    // Ridge along the row of houses (vertical rows turn the roof).
+    const vertical = wall.has(`${c.x},${c.y - 1}`) || wall.has(`${c.x},${c.y + 1}`);
+    const horizontal = wall.has(`${c.x - 1},${c.y}`) || wall.has(`${c.x + 1},${c.y}`);
+    m.compose(new THREE.Vector3(p.x, h, p.z), vertical && !horizontal ? turn : q, new THREE.Vector3(1, 1, 1));
+    roof.setMatrixAt(i, m);
+  });
+  for (const mesh of [body, roof]) {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
 /** Old street lamp: a dark iron post with a warm glowing lantern. */
 function lantern(s) {
   const g = new THREE.Group();
@@ -127,7 +217,8 @@ function lantern(s) {
 
 /**
  * Builds the 3D level for a Grid: a snowy old-town square (paved like the
- * market square of an old city), snow walls for the maze, snow drifts and
+ * market square of an old city), little townhouses as the inner maze blocks,
+ * a snow wall around it, snow drifts and
  * street lamps around it, the Christmas tree and Svarliuk's nest.
  * Returns a Group so the whole level can be removed at once.
  */
@@ -159,7 +250,11 @@ export function buildLevel(grid) {
   group.add(square);
 
   // Maze walls: rounded blocks of packed snow, slightly uneven, one draw call.
-  const walls = grid.findAll(tiles.WALL);
+  // Outer ring = snow wall around the square; inner blocks = little old-town houses.
+  const isEdge = (c) => c.x === 0 || c.y === 0 || c.x === grid.width - 1 || c.y === grid.height - 1;
+  const all = grid.findAll(tiles.WALL);
+  const walls = all.filter(isEdge);
+  group.add(houses(grid, all.filter((c) => !isEdge(c)), rand));
   const wallHeight = 0.6 * s;
   const wallMesh = new THREE.InstancedMesh(
     new RoundedBoxGeometry(1.0 * s, wallHeight, 1.0 * s, 3, 0.16 * s),
