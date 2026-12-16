@@ -321,7 +321,8 @@
   color: #3a2300;
   font-weight: 800;
 }
-.menu-badge[hidden] {
+.menu-badge[hidden],
+.menu-btn[hidden] {
   display: none;
 }
 .menu-slot:empty {

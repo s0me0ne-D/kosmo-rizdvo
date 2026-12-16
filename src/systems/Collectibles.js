@@ -61,6 +61,7 @@ export class Collectibles {
   /**
    * Magnet: items within `radius` cells of `pos` fly to the rocket
    * (item.pull goes 0 → 1 over pullTime seconds) and are collected on arrival.
+   * With radius < 0 no new item starts, but those already flying arrive.
    */
   attract(pos, radius, dt, pullTime) {
     for (const item of this.list) {
@@ -73,6 +74,11 @@ export class Collectibles {
         this.bus?.emit('collect', item);
       }
     }
+  }
+
+  /** Items flying to the rocket drop back to their cells (the rocket was hit). */
+  releasePull() {
+    for (const item of this.list) item.pull = 0;
   }
 
   count(type) {
