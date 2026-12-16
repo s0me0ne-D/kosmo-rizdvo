@@ -28,13 +28,13 @@ export class TreeView {
 
     // Little round lights on the branches; they light up with progress.
     this.lights = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 26; i++) {
       const color = LIGHT_COLORS[i % LIGHT_COLORS.length];
       const bulb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.045, 10, 8),
-        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.05, roughness: 0.3 }),
+        new THREE.SphereGeometry(0.04, 10, 8),
+        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.4, roughness: 0.3 }),
       );
-      bulb.position.copy(this.#onCone(i, 14));
+      bulb.position.copy(this.#onCone(i, 26));
       this.lights.push(bulb);
       this.tree?.add(bulb);
     }
@@ -152,7 +152,7 @@ export class TreeView {
     this.light.intensity = p * 6;
     if (this.cone) this.cone.material.emissiveIntensity = p * 0.6;
     this.star.material.emissiveIntensity = 0.1 + p * 2.5;
-    for (const b of this.lights) b.material.emissiveIntensity = 0.05 + p * 1.6;
+    for (const b of this.lights) b.material.emissiveIntensity = 0.4 + p * 1.6;
   }
 
   get progress() {
@@ -179,7 +179,7 @@ export class TreeView {
     this.light.intensity = this.progress * (6 + Math.sin(this.time * 4) * 0.8);
     // The branch lights twinkle one after another once they are on.
     this.lights.forEach((b, i) => {
-      b.material.emissiveIntensity = 0.05 + this.progress * (1.3 + Math.sin(this.time * 3 + i * 1.7) * 0.5);
+      b.material.emissiveIntensity = 0.4 + Math.sin(this.time * 2 + i * 1.7) * 0.15 + this.progress * (1.3 + Math.sin(this.time * 3 + i * 1.7) * 0.5);
     });
   }
 }

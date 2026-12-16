@@ -126,11 +126,11 @@ export function marketStalls(grid, cells, rand) {
   const { map, emissiveMap } = stallTextures();
   const wall = new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: 0xffb050, emissiveIntensity: 1.1, roughness: 0.9 });
   const plain = new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: 0.9 });
-  const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8 * s, 1, 0.8 * s), [wall, wall, plain, plain, wall, wall], n);
-  const eaves = new THREE.InstancedMesh(roofGeometry(1.0 * s, 1.0 * s, 0.32 * s), new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: 0.9 }), n);
-  const snow = new THREE.InstancedMesh(roofGeometry(0.98 * s, 0.94 * s, 0.32 * s), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 1 }), n);
+  const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9 * s, 1, 0.84 * s), [wall, wall, plain, plain, wall, wall], n);
+  const eaves = new THREE.InstancedMesh(roofGeometry(1.06 * s, 1.08 * s, 0.36 * s), new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: 0.9 }), n);
+  const snow = new THREE.InstancedMesh(roofGeometry(1.04 * s, 1.0 * s, 0.36 * s), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 1 }), n);
   const counter = new THREE.InstancedMesh(new THREE.BoxGeometry(0.78 * s, 0.1 * s, 0.16 * s), new THREE.MeshStandardMaterial({ color: 0x4a2e18, roughness: 0.9 }), n);
-  const awningGeo = new THREE.PlaneGeometry(0.8 * s, 0.24 * s);
+  const awningGeo = new THREE.PlaneGeometry(0.88 * s, 0.28 * s);
   awningGeo.rotateX(-Math.PI / 3); // slopes down and out from the wall
   const awnings = ['#c8323e', '#2f8a4f'].map(
     (color) => new THREE.InstancedMesh(awningGeo, new THREE.MeshStandardMaterial({ map: awningTexture(color), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 }), n),
@@ -153,7 +153,7 @@ export function marketStalls(grid, cells, rand) {
 
   cells.forEach((c, i) => {
     const p = grid.toWorld(c.x, c.y);
-    const h = (0.4 + rand() * 0.08) * s;
+    const h = (0.46 + rand() * 0.08) * s;
     m.compose(new THREE.Vector3(p.x, h / 2, p.z), q, new THREE.Vector3(1, h, 1));
     body.setMatrixAt(i, m);
 
@@ -167,7 +167,7 @@ export function marketStalls(grid, cells, rand) {
     snow.setMatrixAt(i, m);
 
     // Front (+z, towards the camera): counter, goods, awning and two lights.
-    const fz = p.z + 0.44 * s;
+    const fz = p.z + 0.47 * s;
     m.compose(new THREE.Vector3(p.x, 0.12 * s, fz), q, one);
     counter.setMatrixAt(i, m);
     for (let k = 0; k < 3; k++) {
@@ -176,10 +176,10 @@ export function marketStalls(grid, cells, rand) {
       goods.setColorAt(i * 3 + k, new THREE.Color(GOODS[Math.floor(rand() * GOODS.length)]));
     }
     const a = awnings[Math.floor(rand() * 2)];
-    m.compose(new THREE.Vector3(p.x, h - 0.1 * s, p.z + 0.46 * s), q, one);
+    m.compose(new THREE.Vector3(p.x, h - 0.1 * s, p.z + 0.5 * s), q, one);
     a.setMatrixAt(a.count++, m);
     for (const side of [-1, 1]) {
-      m.compose(new THREE.Vector3(p.x + side * 0.36 * s, h - 0.2 * s, p.z + 0.5 * s), q, one);
+      m.compose(new THREE.Vector3(p.x + side * 0.4 * s, h - 0.22 * s, p.z + 0.55 * s), q, one);
       bulbs.setMatrixAt(counts[0]++, m);
     }
   });

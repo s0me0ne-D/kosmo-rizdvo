@@ -155,7 +155,7 @@ export function buildLevel(grid) {
   paving.repeat.set(grid.width / 2, grid.height / 2);
   const square = new THREE.Mesh(
     new THREE.PlaneGeometry(grid.worldWidth, grid.worldDepth),
-    new THREE.MeshStandardMaterial({ map: paving, color: 0xb4b8c6, roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({ map: paving, color: 0x9da1ae, roughness: 0.85 }),
   );
   square.rotation.x = -Math.PI / 2;
   square.position.y = 0.002;
@@ -196,29 +196,32 @@ export function buildLevel(grid) {
     group.add(mesh);
   }
 
-  // Little pines in planters on the corners of the wall.
-  for (const [cx, cy] of [[0, 0], [grid.width - 1, 0], [0, grid.height - 1], [grid.width - 1, grid.height - 1]]) {
-    if (grid.get(cx, cy) !== tiles.WALL) continue;
+  // On top of the wall: street lamps on the corners (they light the square),
+  // little pines in planters in the middle of each side.
+  const W = grid.width - 1;
+  const H = grid.height - 1;
+  const mx = Math.floor(W / 2);
+  const my = Math.floor(H / 2);
+  const onWall = (cx, cy, make) => {
+    if (grid.get(cx, cy) !== tiles.WALL) return;
     const p = grid.toWorld(cx, cy);
-    const pine = pineInPlanter(s);
-    pine.position.set(p.x, wallHeight + 0.08 * s, p.z);
-    group.add(pine);
+    const obj = make();
+    obj.position.set(p.x, wallHeight + 0.08 * s, p.z);
+    group.add(obj);
+  };
+  for (const [cx, cy] of [[0, 0], [W, 0], [0, H], [W, H]]) {
+    onWall(cx, cy, () => {
+      const l = lantern(s);
+      // A warm pool of light on the square around each lamp.
+      const glow = new THREE.PointLight(colors.lantern, 5, 4.2 * s, 1.3);
+      glow.position.set(0, 1.35 * s, 0);
+      l.add(glow);
+      return l;
+    });
   }
+  for (const [cx, cy] of [[mx, 0], [mx, H], [0, my], [W, my]]) onWall(cx, cy, () => pineInPlanter(s));
 
   group.add(snowDrifts(grid, rand));
-
-  // Street lamps at the middle of each side of the square.
-  const hw = grid.worldWidth / 2 + 0.55 * s;
-  const hd = grid.worldDepth / 2 + 0.55 * s;
-  for (const [x, z] of [[0, -hd], [0, hd], [-hw, 0], [hw, 0]]) {
-    const l = lantern(s);
-    l.position.set(x, 0, z);
-    // A warm pool of light on the snow around each lamp.
-    const glow = new THREE.PointLight(colors.lantern, 4, 3.6 * s, 1.4);
-    glow.position.set(0, 1.35 * s, 0);
-    l.add(glow);
-    group.add(l);
-  }
 
   // Christmas tree: green cone on a short trunk.
   for (const c of grid.findAll(tiles.TREE)) {
