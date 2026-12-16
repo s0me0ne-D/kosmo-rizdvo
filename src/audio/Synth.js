@@ -105,6 +105,48 @@ export class Synth {
     this.tone({ freq: freq * 5.4, t, vol: vol * 0.12, decay: decay * 0.25, out });
   }
 
+  /**
+   * A looping noise layer for continuous sounds (a stream, a sizzle).
+   * Returns { stop(fade) }.
+   */
+  loop({ vol = 0.2, freq = 2000, q = 1, type = 'bandpass', wobble = 0, rate = 6, fadeIn = 0.06, out } = {}) {
+    if (!this.ctx) return { stop() {} };
+    const c = this.ctx;
+    const t = c.currentTime;
+    const src = c.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.value = freq;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + fadeIn);
+    src.connect(f).connect(g).connect(out ?? this.sfx);
+    let lfo = null;
+    if (wobble) {
+      // Wobbles the filter so the sound is never a flat hiss.
+      lfo = c.createOscillator();
+      lfo.frequency.value = rate;
+      const depth = c.createGain();
+      depth.gain.value = wobble;
+      lfo.connect(depth).connect(f.frequency);
+      lfo.start(t);
+    }
+    src.start(t, Math.random() * 0.5);
+    return {
+      stop: (fade = 0.15) => {
+        const now = c.currentTime;
+        g.gain.cancelScheduledValues(now);
+        g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + fade);
+        src.stop(now + fade + 0.05);
+        lfo?.stop(now + fade + 0.05);
+      },
+    };
+  }
+
   /** Filtered noise burst (whooshes, snow crunches, drums). */
   noise({ t, vol = 0.3, attack = 0.005, decay = 0.2, freq = 1200, to, q = 1, type = 'bandpass', out } = {}) {
     if (!this.ctx) return;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CONFIG } from '../config.js';
+import { bus } from '../core/EventBus.js';
 import { MeltSnow, MAX_DEPTH } from './MeltSnow.js';
 import { snowCanvas, TILE } from './SnowField.js';
 import { furShells } from './Fur.js';
@@ -282,10 +283,19 @@ export class InfoScene {
   #stopStream(now) {
     if (!this.stream) return;
     this.stream.active = false;
+    this.#quiet();
     if (now) this.#endStream();
   }
 
+  /** Tells the audio the stream has stopped hitting the snow (once). */
+  #quiet() {
+    if (!this.peeing) return;
+    this.peeing = false;
+    bus.emit('peeStop');
+  }
+
   #endStream() {
+    this.#quiet();
     this.stream = null;
     this.drops.count = 0;
     this.tube.visible = false;
@@ -338,6 +348,10 @@ export class InfoScene {
       // The first splash melts a hollow right away; then it keeps spreading.
       if (!st.landed) {
         st.landed = true;
+        if (st.active) {
+          this.peeing = true;
+          bus.emit('peeStart');
+        }
         this.snow.meltAt(st.target, 0.8, this.dropSize * 7);
       }
       this.snow.meltAt(st.target, dt * 3, this.dropSize * 5);
