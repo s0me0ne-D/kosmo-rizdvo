@@ -87,6 +87,20 @@ export class Sound {
     bus.on('gameOver', () => {
       [67, 66, 65, 62].forEach((n, i) => s.tone({ freq: hz(n), type: 'triangle', t: s.now + i * 0.3, vol: 0.25, attack: 0.02, decay: 0.45 }));
     });
+    // Info page: Svarliuk's stream on the snow, with a hiss of melting snow.
+    bus.on('peeStart', () => {
+      this.pee?.forEach((l) => l.stop(0.05));
+      this.pee = [
+        s.loop({ vol: 0.22, freq: 2300, q: 0.9, wobble: 600, rate: 7 }),
+        s.loop({ vol: 0.1, freq: 650, q: 1.2, wobble: 150, rate: 3.3 }),
+        s.loop({ vol: 0.05, freq: 6500, type: 'highpass', wobble: 1500, rate: 11, fadeIn: 0.5 }),
+      ];
+      s.noise({ vol: 0.25, decay: 0.15, freq: 1800, q: 1 }); // first splash
+    });
+    bus.on('peeStop', () => {
+      this.pee?.forEach((l, i) => l.stop(i === 2 ? 0.8 : 0.18)); // the snow keeps hissing a moment
+      this.pee = null;
+    });
     bus.on('stateChange', ({ to }) => {
       this.state = to;
       if (to === 'menu' || to === 'gameOver' || to === 'roundWin') this.bossOn = false;
