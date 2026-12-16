@@ -29,11 +29,11 @@ export class Renderer {
 
   #addLights() {
     // Soft sky/snow fill: cold blue from above, warm bounce from the ground.
-    const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a2a4a, 1.1);
+    const hemi = new THREE.HemisphereLight(0x9fb8ff, 0x2a2040, 0.75);
     this.scene.add(hemi);
 
     // Moonlight: the only shadow-casting light.
-    const sun = new THREE.DirectionalLight(0xfff2dd, 2.2);
+    const sun = new THREE.DirectionalLight(0xc9d8ff, 1.5);
     sun.position.set(-8, 14, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);

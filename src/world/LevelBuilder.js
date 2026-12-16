@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CONFIG } from '../config.js';
+import { marketStalls, stoneTexture, pineInPlanter } from './MarketDecor.js';
 
 const { tiles, colors } = CONFIG;
 
@@ -105,95 +106,6 @@ function snowDrifts(grid, rand) {
   return mesh;
 }
 
-// Pastel facades like the townhouses of an old market square.
-const FACADES = [0xf2c57c, 0xe8a27c, 0xa8d5ba, 0xf4b6c2, 0x9fc3e7, 0xf6e3a1, 0xd9b8e8, 0xf0d2b0];
-
-/** Facade with two lit windows; `lit` = emissive map (only the panes glow). */
-function facadeTextures() {
-  const w = 128;
-  const draw = (lit) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = w;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = lit ? '#000' : '#fff'; // white is tinted by each house's colour
-    ctx.fillRect(0, 0, w, w);
-    if (!lit) {
-      ctx.fillStyle = 'rgba(0,0,0,0.12)'; // plinth
-      ctx.fillRect(0, w * 0.82, w, w * 0.18);
-    }
-    for (const x of [0.2, 0.6]) {
-      if (!lit) {
-        ctx.fillStyle = '#5a3b2a'; // frame
-        ctx.fillRect(w * x - 3, w * 0.28 - 3, w * 0.2 + 6, w * 0.34 + 6);
-      }
-      ctx.fillStyle = lit ? '#ffcf73' : '#ffe2a0';
-      ctx.fillRect(w * x, w * 0.28, w * 0.2, w * 0.34);
-      ctx.fillStyle = lit ? '#000' : '#5a3b2a'; // window cross
-      ctx.fillRect(w * x + w * 0.09, w * 0.28, 3, w * 0.34);
-      ctx.fillRect(w * x, w * 0.43, w * 0.2, 3);
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  };
-  return { map: draw(false), emissiveMap: draw(true) };
-}
-
-/** Gable roof (triangular prism, ridge along x) with snow on it, centred on the origin. */
-function roofGeometry(width, depth, height) {
-  const shape = new THREE.Shape();
-  shape.moveTo(-depth / 2, 0);
-  shape.lineTo(depth / 2, 0);
-  shape.lineTo(0, height);
-  shape.closePath();
-  const g = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
-  g.translate(0, 0, -width / 2);
-  g.rotateY(Math.PI / 2); // extrusion along x
-  return g;
-}
-
-/** Little townhouses for the inner maze blocks: pastel walls, lit windows, snowy gable roofs. */
-function houses(grid, cells, rand) {
-  const s = grid.cellSize;
-  const group = new THREE.Group();
-  if (!cells.length) return group;
-  const { map, emissiveMap } = facadeTextures();
-  const side = new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: 0xffc46b, emissiveIntensity: 0.9, roughness: 0.85 });
-  const plain = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
-  const body = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.92 * s, 1, 0.92 * s),
-    [side, side, plain, plain, side, side], // +x, -x, top, bottom, +z, -z
-    cells.length,
-  );
-  const roof = new THREE.InstancedMesh(
-    roofGeometry(0.98 * s, 1.0 * s, 0.3 * s),
-    new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 1 }),
-    cells.length,
-  );
-  const wall = new Set(cells.map((c) => `${c.x},${c.y}`));
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
-  cells.forEach((c, i) => {
-    const p = grid.toWorld(c.x, c.y);
-    const h = (0.42 + rand() * 0.14) * s; // uneven heights, like a real street
-    m.compose(new THREE.Vector3(p.x, h / 2, p.z), q, new THREE.Vector3(1, h, 1));
-    body.setMatrixAt(i, m);
-    body.setColorAt(i, new THREE.Color(FACADES[Math.floor(rand() * FACADES.length)]));
-    // Ridge along the row of houses (vertical rows turn the roof).
-    const vertical = wall.has(`${c.x},${c.y - 1}`) || wall.has(`${c.x},${c.y + 1}`);
-    const horizontal = wall.has(`${c.x - 1},${c.y}`) || wall.has(`${c.x + 1},${c.y}`);
-    m.compose(new THREE.Vector3(p.x, h, p.z), vertical && !horizontal ? turn : q, new THREE.Vector3(1, 1, 1));
-    roof.setMatrixAt(i, m);
-  });
-  for (const mesh of [body, roof]) {
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-  return group;
-}
-
 /** Old street lamp: a dark iron post with a warm glowing lantern. */
 function lantern(s) {
   const g = new THREE.Group();
@@ -217,8 +129,9 @@ function lantern(s) {
 
 /**
  * Builds the 3D level for a Grid: a snowy old-town square (paved like the
- * market square of an old city), little townhouses as the inner maze blocks,
- * a snow wall around it, snow drifts and
+ * market square of an old city) with a Christmas market: wooden stalls as
+ * the inner maze blocks, a snowy stone wall around it, pines in planters,
+ * snow drifts and
  * street lamps around it, the Christmas tree and Svarliuk's nest.
  * Returns a Group so the whole level can be removed at once.
  */
@@ -242,59 +155,54 @@ export function buildLevel(grid) {
   paving.repeat.set(grid.width / 2, grid.height / 2);
   const square = new THREE.Mesh(
     new THREE.PlaneGeometry(grid.worldWidth, grid.worldDepth),
-    new THREE.MeshStandardMaterial({ map: paving, color: 0xdfe4ef, roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({ map: paving, color: 0xb4b8c6, roughness: 0.85 }),
   );
   square.rotation.x = -Math.PI / 2;
   square.position.y = 0.002;
   square.receiveShadow = true;
   group.add(square);
 
-  // Maze walls: rounded blocks of packed snow, slightly uneven, one draw call.
-  // Outer ring = snow wall around the square; inner blocks = little old-town houses.
+  // Outer ring = snowy stone wall around the square; inner blocks = Christmas-market stalls.
   const isEdge = (c) => c.x === 0 || c.y === 0 || c.x === grid.width - 1 || c.y === grid.height - 1;
   const all = grid.findAll(tiles.WALL);
   const walls = all.filter(isEdge);
-  group.add(houses(grid, all.filter((c) => !isEdge(c)), rand));
-  const wallHeight = 0.6 * s;
+  group.add(marketStalls(grid, all.filter((c) => !isEdge(c)), rand));
+
+  // Stone wall: grey blocks with mortar, a lumpy cap of snow on top.
+  const wallHeight = 0.5 * s;
+  const stone = stoneTexture();
   const wallMesh = new THREE.InstancedMesh(
-    new RoundedBoxGeometry(1.0 * s, wallHeight, 1.0 * s, 3, 0.16 * s),
-    new THREE.MeshStandardMaterial({ color: colors.snow, roughness: 0.95 }),
+    new RoundedBoxGeometry(0.98 * s, wallHeight, 0.98 * s, 2, 0.05 * s),
+    new THREE.MeshStandardMaterial({ map: stone, roughness: 0.95 }),
+    walls.length,
+  );
+  const capMesh = new THREE.InstancedMesh(
+    new RoundedBoxGeometry(1.02 * s, 0.14 * s, 1.02 * s, 3, 0.06 * s),
+    new THREE.MeshStandardMaterial({ color: colors.snow, roughness: 1 }),
     walls.length,
   );
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  const heights = new Map();
   walls.forEach((c, i) => {
     const p = grid.toWorld(c.x, c.y);
-    const hy = 0.9 + rand() * 0.25; // uneven heights look hand-made
-    heights.set(`${c.x},${c.y}`, hy);
-    m.compose(new THREE.Vector3(p.x, (wallHeight * hy) / 2, p.z), q, new THREE.Vector3(1, hy, 1));
+    m.makeTranslation(p.x, wallHeight / 2, p.z);
     wallMesh.setMatrixAt(i, m);
+    m.compose(new THREE.Vector3(p.x, wallHeight + 0.02 * s, p.z), q, new THREE.Vector3(1, 0.8 + rand() * 0.6, 1));
+    capMesh.setMatrixAt(i, m);
   });
-  // Joints fill the seams between neighbouring blocks, so walls read as one snow wall.
-  const joints = [];
-  for (const c of walls) {
-    for (const [dx, dy] of [[1, 0], [0, 1]]) {
-      const h2 = heights.get(`${c.x + dx},${c.y + dy}`);
-      if (h2 !== undefined) joints.push({ c, dx, dy, hy: Math.min(heights.get(`${c.x},${c.y}`), h2) * 0.96 });
-    }
-  }
-  const jointMesh = new THREE.InstancedMesh(
-    new RoundedBoxGeometry(0.5 * s, wallHeight, 0.86 * s, 3, 0.14 * s),
-    wallMesh.material,
-    Math.max(joints.length, 1),
-  );
-  jointMesh.count = joints.length;
-  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
-  joints.forEach(({ c, dx, dy, hy }, i) => {
-    const p = grid.toWorld(c.x + dx / 2, c.y + dy / 2);
-    m.compose(new THREE.Vector3(p.x, (wallHeight * hy) / 2, p.z), dy ? turn : q, new THREE.Vector3(1, hy, 1));
-    jointMesh.setMatrixAt(i, m);
-  });
-  for (const mesh of [wallMesh, jointMesh]) {
+  for (const mesh of [wallMesh, capMesh]) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
+  }
+
+  // Little pines in planters on the corners of the wall.
+  for (const [cx, cy] of [[0, 0], [grid.width - 1, 0], [0, grid.height - 1], [grid.width - 1, grid.height - 1]]) {
+    if (grid.get(cx, cy) !== tiles.WALL) continue;
+    const p = grid.toWorld(cx, cy);
+    const pine = pineInPlanter(s);
+    pine.position.set(p.x, wallHeight + 0.08 * s, p.z);
+    group.add(pine);
   }
 
   group.add(snowDrifts(grid, rand));
@@ -305,6 +213,10 @@ export function buildLevel(grid) {
   for (const [x, z] of [[0, -hd], [0, hd], [-hw, 0], [hw, 0]]) {
     const l = lantern(s);
     l.position.set(x, 0, z);
+    // A warm pool of light on the snow around each lamp.
+    const glow = new THREE.PointLight(colors.lantern, 4, 3.6 * s, 1.4);
+    glow.position.set(0, 1.35 * s, 0);
+    l.add(glow);
     group.add(l);
   }
 
