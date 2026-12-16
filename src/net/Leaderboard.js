@@ -223,7 +223,7 @@ export function flushPending() {
       if (!res.ok && RETRYABLE.includes(res.error)) break;
       if (!res.ok && res.error === 'rate_limited') {
         clearTimeout(flushTimer);
-        flushTimer = setTimeout(() => flushPending(), 35000); // the per-session cooldown is 30 s
+        flushTimer = setTimeout(() => flushPending(), 5000); // the per-session cooldown is 3 s
         break;
       }
       if (res.ok) sent++;

@@ -126,8 +126,10 @@ grant execute on function public.start_run(uuid) to anon, authenticated;
 --     ~11 s of flying even on turbo, plus the 3 s "round complete" screen, so a
 --     new round cannot come faster than every 8 s.
 --   * Duration up to 3 hours (pauses are not counted by the game).
---   * Rate limit: one result per 30 s from the same session_id, and at most
---     120 results a minute from everyone (stops scripted floods with new ids).
+--   * Rate limit: one result per 3 s from the same session_id (a double click),
+--     and at most 120 results a minute from everyone (stops scripted floods).
+--     Each game can be sent only once anyway (one-time run id), so short games
+--     right after each other are fine. Names don't have to be unique.
 --   * Run: an unused run id from start_run() of the same session, and the claimed
 --     duration may not exceed the server time since that run started (+5 s slack).
 --
@@ -153,7 +155,7 @@ declare
   c_points_per_round  constant integer := 2000;
   c_seconds_per_round constant integer := 8;
   c_max_duration_ms   constant integer := 3 * 60 * 60 * 1000;
-  c_session_cooldown  constant interval := interval '30 seconds';
+  c_session_cooldown  constant interval := interval '3 seconds';
   c_global_per_minute constant integer := 120;
   c_clock_slack_ms    constant integer := 5000;
 

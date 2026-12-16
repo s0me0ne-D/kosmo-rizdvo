@@ -338,6 +338,10 @@ export class Menu {
       if (busy) return;
       const name = cleanName(input.value);
       input.value = name;
+      if (!name) {
+        input.focus();
+        return setStatus(status, 'Введи своє ім’я, щоб потрапити в таблицю.', false, 'warn');
+      }
       if (!isValidName(name)) return setStatus(status, NAME_HINT, false, 'warn');
       if (isOffensive(name)) return setStatus(status, 'Обери, будь ласка, інше ім’я.', false, 'warn');
       Storage.set('playerName', name);
@@ -355,7 +359,7 @@ export class Menu {
         setStatus(status, res.rank ? `Ти на ${res.rank} місці у світі!` : 'Рекорд збережено!', false, 'good');
         showTop(res);
       } else if (res.error === 'rate_limited') {
-        setStatus(status, 'Зачекай кілька секунд і спробуй ще раз.', false, 'warn');
+        setStatus(status, 'Забагато спроб поспіль. Зачекай кілька секунд і спробуй ще раз.', false, 'warn');
       } else if (res.error === 'invalid_name') {
         setStatus(status, NAME_HINT, false, 'warn');
       } else {
