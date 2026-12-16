@@ -22,7 +22,7 @@ export class Collectibles {
     this.list = [];
     const add = (cells, type) => {
       for (const c of cells) {
-        const item = { x: c.x, y: c.y, home: { x: c.x, y: c.y }, type, index: this.list.length, taken: false };
+        const item = { x: c.x, y: c.y, home: { x: c.x, y: c.y }, type, index: this.list.length, taken: false, pull: 0 };
         this.items.set(`${c.x},${c.y}`, item);
         this.list.push(item);
       }
@@ -53,8 +53,26 @@ export class Collectibles {
     item.x = x;
     item.y = y;
     item.taken = false;
+    item.pull = 0;
     this.items.set(`${x},${y}`, item);
     this.bus?.emit('itemDropped', item);
+  }
+
+  /**
+   * Magnet: items within `radius` cells of `pos` fly to the rocket
+   * (item.pull goes 0 → 1 over pullTime seconds) and are collected on arrival.
+   */
+  attract(pos, radius, dt, pullTime) {
+    for (const item of this.list) {
+      if (item.taken) continue;
+      if (item.pull === 0 && Math.hypot(item.x - pos.x, item.y - pos.y) > radius) continue;
+      item.pull = Math.min(1, item.pull + dt / pullTime);
+      if (item.pull >= 1) {
+        item.taken = true;
+        item.pull = 0;
+        this.bus?.emit('collect', item);
+      }
+    }
   }
 
   count(type) {

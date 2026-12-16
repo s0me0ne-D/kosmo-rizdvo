@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { baubleColor } from './CollectiblesView.js';
+import { FRIGHT_FUR } from './EnemyView.js';
 
 const YAW = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 };
 const LIME = 0x9be22d;
@@ -48,6 +49,8 @@ export class BossView {
     const fur = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42 * s, 2), mat(LIME, { flatShading: true }));
     const tufts = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45 * s, 0), mat(0x7cc21f, { flatShading: true }));
     tufts.rotation.set(0.3, 0.5, 0.1);
+    this.furMat = fur.material;
+    this.tuftMat = tufts.material;
 
     const eyes = new THREE.Group();
     for (const side of [-1, 1]) {
@@ -173,6 +176,11 @@ export class BossView {
       this.loot.material.color.setHex(col);
       this.loot.material.emissive.setHex(col);
     }
+
+    // Festive spirit: he turns blue too.
+    const flash = b.frightened && b.frightEnding && Math.floor(this.time * 8) % 2 === 0;
+    this.furMat.color.setHex(b.frightened ? (flash ? 0xf3f1ea : FRIGHT_FUR) : LIME);
+    this.tuftMat.color.setHex(b.frightened ? (flash ? 0xf3f1ea : 0x2a4fd0) : 0x7cc21f);
 
     this.stars.visible = b.stun > 0;
     this.stars.rotation.y += dt * 6;
