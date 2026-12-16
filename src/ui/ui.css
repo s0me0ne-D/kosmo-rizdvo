@@ -344,3 +344,133 @@
     text-shadow: 0 4px 0 #b0452a, 0 0 50px rgba(255, 201, 74, 0.85);
   }
 }
+
+/* ---- World leaderboard (step 17): tabs, name field, status, highlights ---- */
+.menu-tabs {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 0 0 12px;
+}
+.menu-tabs[hidden] {
+  display: none;
+}
+.menu-btn.tab {
+  min-height: 44px;
+  min-width: 110px;
+  font-size: 17px;
+}
+.menu-btn.tab.active {
+  background: #ffc94a;
+  border-color: #ffd97a;
+  color: #3a2300;
+}
+.menu-status {
+  min-height: 0;
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #c9d2f2;
+}
+.menu-status:empty {
+  display: none;
+}
+.menu-status.warn {
+  color: #ffb4a8;
+}
+.menu-status.good {
+  color: #ffc94a;
+  font-weight: 700;
+  font-size: 18px;
+}
+.snow-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  color: #dfe6ff;
+  font-size: 20px;
+  animation: snow-spin 1.4s linear infinite;
+}
+@keyframes snow-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.name-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  width: min(320px, 100%);
+  margin: 18px auto 0;
+  text-align: left;
+}
+.name-form[hidden],
+.go-top[hidden] {
+  display: none;
+}
+.name-label {
+  font-size: 15px;
+  color: #c9d2f2;
+}
+.name-input {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: 600 18px/1 'Rubik', system-ui, sans-serif; /* 16px+ keeps iOS from zooming in */
+  user-select: text;
+  -webkit-user-select: text;
+}
+.name-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px #ffc94a;
+}
+.name-input:disabled {
+  opacity: 0.6;
+}
+.name-form .menu-btn {
+  margin-top: 4px;
+}
+.go-top {
+  margin-top: 14px;
+}
+.go-top .menu-sub {
+  text-align: center;
+}
+.menu-records li.world {
+  grid-template-columns: 2.2em 1fr auto auto;
+}
+.menu-records .rec-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #f3f1ea;
+  font-size: 16px;
+}
+.menu-records li.me {
+  border-radius: 10px;
+  background: rgba(255, 201, 74, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 201, 74, 0.6);
+}
+.menu-records li.me .rec-name,
+.menu-records li.me b {
+  color: #ffc94a;
+}
+.menu-records li.far {
+  margin-top: 10px;
+}
+/* While typing a name, the panel moves to the top so the phone keyboard can't cover it. */
+.menu.typing .menu-screen.shown,
+.touch .menu.typing .menu-screen.shown {
+  top: calc(12px + env(safe-area-inset-top));
+  transform: translate(-50%, 0);
+}
+/* The game over panel holds the score, the name and the top 10: keep the list compact. */
+.go-top .menu-records li {
+  padding: 4px 6px;
+  font-size: 15px;
+}
+.go-top .menu-sub {
+  margin: 10px 0 4px;
+}

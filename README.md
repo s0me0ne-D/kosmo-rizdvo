@@ -39,7 +39,8 @@ public `scores` table and writes only through the validated `submit_score` funct
    (variables, not secrets: both values are public by design). The deploy workflow passes them to the build.
 
 Without these values the game still works; the leaderboard simply stays offline.
-In dev builds the console has a temporary helper: `await lb.top()`, `await lb.submitLast('Name')`.
+After a game the player types a name; results that can't be sent wait on the device and go out when the
+network is back. The "Рекорди" menu has a world tab and a this-device tab.
 
 ## Structure
 

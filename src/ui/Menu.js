@@ -1,3 +1,10 @@
+import { Storage } from '../core/Storage.js';
+import { cleanName, isValidName, NAME_MAX } from '../net/Leaderboard.js';
+import { isOffensive } from '../systems/NameFilter.js';
+
+const NAME_HINT = 'Ім’я: 2–16 символів (літери, цифри, пробіл, _ або -)';
+const MY_IDS = 'myScoreIds'; // ids of this device's results in the world table, to highlight them
+
 /**
  * Menu screens on top of the live scene: main menu, records, settings,
  * pause and game over ("Як грати" opens the snow page with the rules). Plain DOM; every text is set with
@@ -18,7 +25,8 @@ export class Menu {
    * @param {(() => boolean) | null} h.isDpad null when there is no D-pad (no touch screen)
    * @param {() => void} h.toggleDpad
    * @param {boolean} h.touch
-   * @param {() => Array<{score: number, round: number, at: number}>} h.records
+   * @param {() => Array<{score: number, round: number, at: number}>} h.records this device's top 10
+   * @param {object} h.leaderboard world table: { enabled, top(), submit(name), pendingCount() }
    */
   constructor(root, h) {
     this.h = h;
@@ -52,9 +60,11 @@ export class Menu {
     this.current = name;
     // A key still held from the game must not press a button right away.
     this.readyAt = performance.now() + (s.guard ?? 0);
-    // Keyboard focus on the first button; on touch screens it would only look like a pressed button.
+    // Keyboard focus on the first control; on touch screens it would only look like a pressed button
+    // (and focusing the name field would pop up the keyboard).
     if (!this.h.touch) this.#focus(0);
     else document.activeElement?.blur?.();
+    this.el.classList.remove('typing');
   }
 
   hide() {
@@ -69,17 +79,26 @@ export class Menu {
     this.screens.settings.fill();
   }
 
-  /** Space for the name field of the game over screen (step 17). */
-  get nameSlot() {
-    return this.screens.gameover.slot;
-  }
-
   /** Keyboard while a screen is shown. Returns true when the key was used. */
   handleKey(e) {
     if (!this.visible) return false;
     const s = this.screens[this.current];
     const buttons = this.#buttons();
     const i = buttons.indexOf(document.activeElement);
+    // Typing a name: letters, Space and the arrows belong to the field.
+    if (isEditable(document.activeElement)) {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+        e.preventDefault();
+        document.activeElement.form?.requestSubmit();
+      } else if (e.code === 'ArrowDown' || e.code === 'Tab' || e.code === 'Escape') {
+        e.preventDefault();
+        this.#focus(e.shiftKey ? buttons.length - 1 : i + 1);
+      } else if (e.code === 'ArrowUp') {
+        e.preventDefault();
+        this.#focus(buttons.length - 1);
+      }
+      return true;
+    }
     switch (e.code) {
       case 'ArrowUp':
       case 'KeyW':
@@ -119,7 +138,8 @@ export class Menu {
 
   #buttons() {
     const s = this.screens[this.current];
-    return s ? [...s.el.querySelectorAll('button:not([hidden])')] : [];
+    if (!s) return [];
+    return [...s.el.querySelectorAll('button, input')].filter((b) => !b.closest('[hidden]') && !b.disabled);
   }
 
   #focus(i) {
@@ -173,27 +193,64 @@ export class Menu {
   }
 
   #records() {
+    const lb = this.h.leaderboard;
     const s = this.#screen('records', { title: 'Рекорди', back: () => this.show('main') });
+    const tabs = el('div', 'menu-tabs');
+    tabs.setAttribute('role', 'tablist');
+    const tabWorld = this.#button('Світ', () => open('world'), 'tab');
+    const tabMine = this.#button('Мої', () => open('mine'), 'tab');
+    tabs.append(tabWorld, tabMine);
+    tabs.hidden = !lb.enabled;
+    const status = el('p', 'menu-status');
+    status.setAttribute('aria-live', 'polite');
     const table = el('ol', 'menu-records');
-    const note = el('p', 'menu-note', 'Рекорди цього пристрою. Світова таблиця з’явиться згодом.');
-    s.el.append(table, note, this.#list(this.#button('Назад', () => this.show('main'))));
-    s.fill = () => {
-      table.replaceChildren();
-      const rows = this.h.records();
-      if (!rows.length) {
-        table.append(el('li', 'menu-records-empty', 'Ще немає рекордів. Зіграй першу партію!'));
-        return;
+    const note = el('p', 'menu-note');
+    s.el.append(tabs, status, table, note, this.#list(this.#button('Назад', () => this.show('main'))));
+
+    let tab = 'world';
+    let request = 0;
+    const open = (name) => {
+      tab = lb.enabled ? name : 'mine';
+      for (const [b, n] of [
+        [tabWorld, 'world'],
+        [tabMine, 'mine'],
+      ]) {
+        b.classList.toggle('active', n === tab);
+        b.setAttribute('aria-selected', String(n === tab));
       }
-      rows.forEach((r) => {
-        const li = el('li');
-        li.append(
-          el('b', '', formatScore(r.score)),
-          el('span', '', `раунд ${r.round}`),
-          el('time', '', formatDate(r.at)),
-        );
-        table.append(li);
+      request++;
+      if (tab === 'mine') return showMine('');
+      const mine = request;
+      table.replaceChildren();
+      note.textContent = '';
+      setStatus(status, 'Завантажуємо…', true);
+      lb.top().then((res) => {
+        if (mine !== request || this.current !== 'records') return;
+        if (res.ok) {
+          setStatus(status, '');
+          fillWorld(table, res.rows, myIds());
+          if (!res.rows.length) table.append(el('li', 'menu-records-empty', 'Тут ще порожньо. Стань першим!'));
+          note.textContent = 'Найкращі гравці світу.';
+        } else {
+          showMine(res.error === 'offline' ? 'Немає з’єднання, показуємо твої рекорди.' : 'Світова таблиця не відповідає, показуємо твої рекорди.');
+        }
       });
     };
+    const showMine = (message) => {
+      setStatus(status, message);
+      table.replaceChildren();
+      const rows = this.h.records();
+      if (!rows.length) table.append(el('li', 'menu-records-empty', 'Ще немає рекордів. Зіграй першу партію!'));
+      rows.forEach((r) => {
+        const li = el('li');
+        li.append(el('b', '', formatScore(r.score)), el('span', '', `раунд ${r.round}`), el('time', '', formatDate(r.at)));
+        table.append(li);
+      });
+      const waiting = lb.pendingCount();
+      note.textContent =
+        'Рекорди цього пристрою.' + (waiting ? ` ${waiting} ${plural(waiting, 'результат чекає', 'результати чекають', 'результатів чекають')} на мережу.` : '');
+    };
+    s.fill = (data) => open(data?.tab ?? 'world');
   }
 
   #settings() {
@@ -227,6 +284,7 @@ export class Menu {
   }
 
   #gameOver() {
+    const lb = this.h.leaderboard;
     const s = this.#screen('gameover', {
       title: 'Кінець гри',
       className: 'menu-gameover',
@@ -236,8 +294,100 @@ export class Menu {
     const score = el('p', 'menu-score');
     const stats = el('p', 'menu-stats');
     const badge = el('p', 'menu-badge', 'Новий рекорд!');
-    // Step 17 puts the name field and the world top 10 here.
+
+    // Name for the world table: no accounts, just a name.
+    const form = el('form', 'name-form');
+    form.noValidate = true;
+    const label = el('label', 'name-label', 'Твоє ім’я');
+    const input = el('input', 'name-input');
+    input.id = 'player-name';
+    label.htmlFor = input.id;
+    Object.assign(input, { type: 'text', name: 'name', maxLength: NAME_MAX, autocomplete: 'nickname', spellcheck: false, enterKeyHint: 'send' });
+    input.setAttribute('autocapitalize', 'words');
+    const save = this.#button('Зберегти рекорд', () => form.requestSubmit(), 'primary');
+    save.type = 'button';
+    form.append(label, input, save);
+    const status = el('p', 'menu-status');
+    status.setAttribute('aria-live', 'polite');
+    const top = el('div', 'go-top');
+    const topTitle = el('h3', 'menu-sub', 'Світовий топ-10');
+    const table = el('ol', 'menu-records');
+    top.append(topTitle, table);
     s.slot = el('div', 'menu-slot');
+    s.slot.append(form, status, top);
+
+    // On phones the panel moves up while typing, so the keyboard doesn't cover the field.
+    input.addEventListener('focus', () => {
+      this.el.classList.add('typing');
+      if (this.h.touch) setTimeout(() => input.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+    });
+    // Moving the panel back at once would shift a button away from under the finger
+    // that is tapping it (the field loses focus on touch-down, the click comes later).
+    input.addEventListener('blur', () =>
+      setTimeout(() => {
+        if (document.activeElement !== input) this.el.classList.remove('typing');
+      }, 400),
+    );
+    input.addEventListener('input', () => setStatus(status, ''));
+
+    let busy = false;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const name = cleanName(input.value);
+      input.value = name;
+      if (!isValidName(name)) return setStatus(status, NAME_HINT, false, 'warn');
+      if (isOffensive(name)) return setStatus(status, 'Обери, будь ласка, інше ім’я.', false, 'warn');
+      Storage.set('playerName', name);
+      busy = true;
+      input.disabled = save.disabled = true;
+      setStatus(status, 'Зберігаємо…', true);
+      const res = await lb.submit(name);
+      busy = false;
+      input.disabled = save.disabled = false;
+      if (res.ok) {
+        rememberId(res.id);
+        form.hidden = true;
+        this.#focus(0);
+        setStatus(status, res.rank ? `Ти на ${res.rank} місці у світі!` : 'Рекорд збережено!', false, 'good');
+        showTop(res);
+      } else if (res.error === 'rate_limited') {
+        setStatus(status, 'Зачекай кілька секунд і спробуй ще раз.', false, 'warn');
+      } else if (res.error === 'invalid_name') {
+        setStatus(status, NAME_HINT, false, 'warn');
+      } else {
+        form.hidden = true;
+        this.#focus(0);
+        setStatus(
+          status,
+          res.queued
+            ? 'Немає з’єднання. Рекорд збережено, він сам потрапить у світову таблицю, щойно з’явиться мережа.'
+            : res.error === 'no_run'
+              ? 'Ця гра йшла без з’єднання, тож у світову таблицю вона не потрапить. Рекорд збережено на цьому пристрої.'
+              : 'Сервер не прийняв цей результат. Рекорд збережено на цьому пристрої.',
+        );
+      }
+    });
+
+    const showTop = async (mine) => {
+      top.hidden = false;
+      table.replaceChildren(el('li', 'menu-records-empty', '…'));
+      const res = await lb.top();
+      if (this.current !== 'gameover') return;
+      if (!res.ok) {
+        top.hidden = true;
+        return;
+      }
+      fillWorld(table, res.rows, myIds());
+      // Below the top 10: the player's own place.
+      if (mine?.rank > res.rows.length && mine.id) {
+        const li = worldRow({ name: input.value, score: mine.score ?? s.data.score, round: s.data.round });
+        li.classList.add('me', 'far');
+        li.style.counterSet = `rec ${mine.rank - 1}`;
+        table.append(li);
+      }
+    };
+
     s.el.append(
       score,
       stats,
@@ -245,12 +395,71 @@ export class Menu {
       s.slot,
       this.#list(this.#button('Ще раз', () => this.h.onRestart(), 'primary'), this.#button('В меню', () => this.h.onMenu())),
     );
-    s.fill = ({ score: total = 0, round = 1, best = 0, isRecord = false } = {}) => {
+    s.fill = (data = {}) => {
+      const { score: total = 0, round = 1, best = 0, isRecord = false } = data;
+      s.data = { score: total, round };
       score.textContent = formatScore(total);
       stats.textContent = isRecord ? `Раунд ${round}` : `Раунд ${round} · Твій рекорд: ${formatScore(best)}`;
       badge.hidden = !isRecord;
+      top.hidden = true;
+      table.replaceChildren();
+      busy = false;
+      input.disabled = save.disabled = false;
+      const can = lb.enabled && total > 0;
+      form.hidden = !can;
+      input.value = can ? (Storage.get('playerName', '') || '') : '';
+      setStatus(status, lb.enabled || total <= 0 ? '' : 'Рекорд збережено на цьому пристрої.');
+      if (can && !this.h.touch) setTimeout(() => input.select(), 0);
     };
   }
+}
+
+/** Fills a world top-10 list; rows whose id is in `mine` are highlighted. */
+function fillWorld(table, rows, mine) {
+  table.replaceChildren(
+    ...rows.map((r) => {
+      const li = worldRow(r);
+      if (mine.has(r.id)) li.classList.add('me');
+      return li;
+    }),
+  );
+}
+
+function worldRow(r) {
+  const li = el('li', 'world');
+  // Names come from other players: textContent only (el() never uses innerHTML).
+  li.append(el('span', 'rec-name', r.name), el('b', '', formatScore(r.score)), el('span', '', `р. ${r.round}`));
+  return li;
+}
+
+function myIds() {
+  const ids = Storage.get(MY_IDS, []);
+  return new Set(Array.isArray(ids) ? ids : []);
+}
+
+function rememberId(id) {
+  if (id == null) return;
+  const ids = [...myIds(), id].slice(-50);
+  Storage.set(MY_IDS, ids);
+}
+
+function setStatus(node, text, loading = false, kind = '') {
+  node.replaceChildren();
+  node.className = `menu-status ${kind}`;
+  if (loading) node.append(el('span', 'snow-spinner', '❄'));
+  if (text) node.append(document.createTextNode(text));
+}
+
+function plural(n, one, few, many) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+function isEditable(node) {
+  return node instanceof HTMLElement && (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.isContentEditable);
 }
 
 function el(tag, className = '', text = '') {

@@ -35,7 +35,7 @@ import { DebugTargets } from '../render/DebugTargets.js';
 import { ITEM } from '../systems/Collectibles.js';
 import { Menu } from '../ui/Menu.js';
 import { localRecords, addLocalRecord } from '../systems/Records.js';
-import { startRun } from '../net/Leaderboard.js';
+import { startRun, submitResult, fetchTop10, pendingCount, leaderboardEnabled } from '../net/Leaderboard.js';
 import * as THREE from 'three';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { Loop } from './Loop.js';
@@ -67,6 +67,10 @@ export function playerSpeed(round) {
 export function enemySpeed(round) {
   const e = CONFIG.enemies;
   return Math.min(e.speed + (round - 1) * e.speedPerRound, e.maxSpeed);
+}
+
+function isEditable(node) {
+  return node instanceof HTMLElement && (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.isContentEditable);
 }
 
 /** Offset (in cells) of a waiting Koliuchka inside the nest: 1, 2 side by side, 3-4 in a 2×2 block. */
@@ -121,6 +125,13 @@ export class Game {
       toggleDpad: () => this.touchControls?.toggleDpad(),
       touch: this.touch,
       records: () => localRecords(),
+      leaderboard: {
+        enabled: leaderboardEnabled,
+        top: fetchTop10,
+        submit: (name) =>
+          this.lastResult ? submitResult({ name, ...this.lastResult }) : Promise.resolve({ ok: false, error: 'no_run' }),
+        pendingCount,
+      },
     });
     this.lives = CONFIG.player.startLives;
     this.nextLifeAt = CONFIG.player.extraLifeEvery;
@@ -203,7 +214,8 @@ export class Game {
     this.nextLifeAt = CONFIG.player.extraLifeEvery;
     this.roundNumber = 1;
     this.playTime = 0; // seconds of real play (pauses and the info page excluded), for the leaderboard
-    this.run = null; // promise of the server run id (startRun), set when play begins
+    this.run?.finish(); // a game left half-way (restart, menu) gets no result
+    this.run = null; // the server-side clock of this game (startRun), set when play begins
     this.hud.setLives(this.lives);
     this.startRound();
   }
@@ -521,6 +533,7 @@ export class Game {
           this.gameOverTimer = setTimeout(() => {
             if (this.fsm.is(STATES.GAME_OVER)) this.menu.show('gameover', { score, round, best: Math.max(best, score), isRecord });
           }, 700);
+          this.run?.finish();
           const durationMs = Math.round(this.playTime * 1000);
           this.lastResult = { score, round, durationMs, run: this.run };
           bus.emit('gameOver', { score, round, durationMs });
@@ -535,6 +548,11 @@ export class Game {
 
   #bindInput() {
     window.addEventListener('keydown', (e) => {
+      // Typing a name: only the menu sees the key (no M for mute, no pause).
+      if (isEditable(e.target)) {
+        this.menu.handleKey(e);
+        return;
+      }
       if (e.repeat) return;
       if (this.fsm.is(STATES.INFO)) {
         if (e.code === 'Escape' || e.code === 'KeyI' || e.code === 'KeyP') this.closeInfo();

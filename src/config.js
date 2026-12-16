@@ -119,4 +119,19 @@ export const CONFIG = {
     stunTime: 1.5, // seconds he stands still after a hit (harmless meanwhile)
     returnDelay: 3, // seconds in the nest after he catches the player
   },
+
+  // Player names for the world leaderboard (step 17).
+  names: {
+    // Rude word stems, checked as parts of the name after lower-casing and
+    // dropping everything but letters (so "Х у й" or "x_u_y" spellings of the
+    // same stem still match; Latin look-alikes are mapped to Cyrillic first).
+    // Keep stems specific enough not to hit ordinary words.
+    banned: [
+      'хуй', 'хуя', 'хує', 'хуе', 'хуї', 'пизд', 'ебат', 'ебан', 'єбан', 'їбан', 'йоба', 'заеб', 'заїб',
+      'бляд', 'блят', 'сука', 'суки', 'сучк', 'мудак', 'мудил', 'підар', 'підор', 'пидор', 'пидар', 'гандон',
+      'дроч', 'шлюх', 'курва', 'залуп',
+      'fuck', 'shit', 'bitch', 'cunt', 'dick', 'cock', 'pussy', 'whore', 'nigg', 'fag', 'porn',
+      'hitler', 'nazi', 'xyй', 'xyu',
+    ],
+  },
 };
