@@ -176,7 +176,7 @@
   color: #f3f1ea;
   font: 600 clamp(17px, 2.8vw, 20px) / 1 'Rubik', system-ui, sans-serif;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 .menu-btn.primary {
   background: #e8384f;
@@ -190,7 +190,8 @@
 .menu-btn:focus-visible,
 .menu-btn:focus {
   background: rgba(255, 255, 255, 0.18);
-  transform: scale(1.04);
+  /* Only colour and a ring: no scaling, so a highlighted button never changes the
+     panel's size (that toggled its scrollbar and made the neighbours flicker). */
   box-shadow: 0 0 0 3px #ffc94a;
 }
 .menu-btn.primary:hover,
