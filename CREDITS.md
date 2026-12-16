@@ -13,6 +13,15 @@ Only CC0 or CC-BY licensed assets are used. Every asset is listed here.
 | ----- | ------ | ------ | ------- | -------- |
 | _none yet_ | | | | |
 
+## Sound and music
+
+There are no audio files: every sound effect and both music tracks are synthesized in the browser with the Web Audio API (`src/audio/`).
+
+| Music | Author | License | Used for |
+| ----- | ------ | ------- | -------- |
+| "Shchedryk" (melody, 1916) | Mykola Leontovych (1877–1921) | Public domain | Main theme, our own bell arrangement |
+| Boss theme | Kosmo-Rizdvo team | Original | Svarliuk's music |
+
 ## Libraries
 
 - [three.js](https://threejs.org/) (MIT)

@@ -351,3 +351,37 @@ body.touch .hud-bar {
     animation: none;
   }
 }
+
+/* Mute button */
+.sound-btn {
+  position: absolute;
+  z-index: 5;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 16, 48, 0.72);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.15s ease, opacity 0.2s ease;
+}
+.sound-btn:hover {
+  transform: scale(1.08);
+}
+.sound-btn.muted {
+  opacity: 0.7;
+}
+.sound-btn:focus-visible {
+  outline: 3px solid #ffc94a;
+  outline-offset: 3px;
+}
+body.touch .sound-btn {
+  width: 48px;
+  height: 48px;
+  /* below the pause button */
+  top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+}
