@@ -5,9 +5,10 @@ export const POWER = Object.freeze({
   TURBO: 'turbo', // the rocket flies faster
   SPIRIT: 'spirit', // "Festive spirit": enemies get scared and can be knocked
   MAGNET: 'magnet', // nearby items fly to the rocket
+  LAUNCHER: 'launcher', // candy-cane rockets: 3 shots or 10 s
 });
 
-export const POWER_ORDER = [POWER.TURBO, POWER.SPIRIT, POWER.MAGNET];
+export const POWER_ORDER = [POWER.TURBO, POWER.SPIRIT, POWER.MAGNET, POWER.LAUNCHER];
 
 /**
  * Stars and their power-ups. Pure logic, no three.js.
@@ -62,7 +63,21 @@ export class PowerUps {
     this.end();
     const duration = CONFIG.powerUps[type].time;
     this.active = { type, time: duration, duration };
+    if (type === POWER.LAUNCHER) this.active.shots = CONFIG.powerUps.launcher.shots;
     this.bus?.emit('powerUp', { type, time: duration });
+  }
+
+  /** Shots left with the launcher (0 without it). */
+  get shots() {
+    return this.is(POWER.LAUNCHER) ? this.active.shots : 0;
+  }
+
+  /** Use one launcher shot; the effect ends with the last one. Returns false if there is none. */
+  useShot() {
+    if (!this.shots) return false;
+    this.active.shots--;
+    if (this.active.shots === 0) this.end();
+    return true;
   }
 
   /** Random cell for a star: walkable, not blocked (nest), ≥ starMinDistance maze steps from the player. */

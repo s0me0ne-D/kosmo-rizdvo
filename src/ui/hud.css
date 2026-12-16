@@ -138,6 +138,9 @@
 .hud-power[data-type='magnet'] .hud-power-ring {
   --c: #ff6b81;
 }
+.hud-power[data-type='launcher'] .hud-power-ring {
+  --c: #e8384f;
+}
 .hud-power-icon {
   width: 36px;
   height: 36px;

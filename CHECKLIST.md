@@ -86,7 +86,12 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - Magnet 8 s: items within 2 cells fly to the rocket and are collected (pulsing golden ring).
   - HUD: icon with a circular timer (top right) and a short banner with the effect name. Star = golden ExtrudeGeometry star that spins and glows (`src/render/StarView.js`).
   - DEV key X: a star appears right away.
-- [ ] Step 12. Rocket launcher
+- [x] **Step 12. Rocket launcher** (2026-12-16, PR #17)
+  - Fourth power-up in `PowerUps.js`: 3 shots or 10 s, whichever ends first; HUD shows "Ракетниця ×N".
+  - `src/entities/Projectile.js`: Space fires a candy-cane rocket the way the rocket faces (3× player speed) until the first wall. No shot is used when facing a wall.
+  - A hit Koliuchka is stunned for 3 s (stars, harmless), then vanishes to the nest and is back 8 s after the hit; +100 points. Svarliuk loses 1 health (3 hits defeat him, +1000). Events `shoot` and `enemyHit`.
+  - Look: spinning striped candy cane with a sparkly trail (`src/render/ProjectilesView.js`), a small red launcher on the rocket.
+  - DEV key B removed; DEV key L gives the launcher right away.
 
 ## Stage E. Mobile controls, sound, menus
 

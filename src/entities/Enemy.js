@@ -33,6 +33,8 @@ export class Enemy {
     this.progress = 0;
     this.wait = delay;
     this.prev = { x: this.x, y: this.y };
+    this.stun = 0; // seconds standing still after a launcher hit (harmless meanwhile)
+    this.vanishDelay = null; // after the stun: back to the nest for this many seconds
     this.frightened = false; // "Festive spirit" power-up: flees and can be knocked
     this.recovered = false; // already knocked during the current spirit
     this.speedFactor = 1;
@@ -89,7 +91,14 @@ export class Enemy {
 
   /** Can it hurt the player right now? */
   get harmless() {
-    return this.inNest;
+    return this.inNest || this.stun > 0;
+  }
+
+  /** Launcher hit: stunned for `stunTime`, then vanishes to the nest and comes out `returnAfter` s after the hit. */
+  knockOut(stunTime, returnAfter) {
+    this.setFrightened(false);
+    this.stun = stunTime;
+    this.vanishDelay = Math.max(0, returnAfter - stunTime);
   }
 
   #plan(ctx, currentDir) {
@@ -105,6 +114,11 @@ export class Enemy {
   /** @param ctx { grid, player, phase, enemies } */
   update(dt, ctx) {
     this.prev = this.pos;
+    if (this.stun > 0) {
+      this.stun -= dt;
+      if (this.stun <= 0 && this.vanishDelay != null) this.reset(this.vanishDelay);
+      return;
+    }
     if (this.wait > 0) {
       this.wait -= dt;
       // Leave the nest only when its exit cell is free.

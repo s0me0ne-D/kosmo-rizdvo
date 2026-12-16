@@ -68,6 +68,19 @@ export class EnemyView {
     this.body.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
+
+    // Stun stars after a launcher hit.
+    this.stars = new THREE.Group();
+    const starMat = new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xffb300, emissiveIntensity: 0.8 });
+    for (let i = 0; i < 3; i++) {
+      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.07 * s), starMat);
+      const a = (i / 3) * Math.PI * 2;
+      st.position.set(Math.cos(a) * 0.25 * s, 0, Math.sin(a) * 0.25 * s);
+      this.stars.add(st);
+    }
+    this.stars.position.y = 0.8 * s;
+    this.stars.visible = false;
+    this.root.add(this.stars);
     this.yaw = 0;
     this.nestOffset = null;
     this.time = Math.random() * 10;
@@ -116,5 +129,10 @@ export class EnemyView {
     this.furMat.color.setHex(scared ? (flash ? FRIGHT_FLASH : FRIGHT_FUR) : colors.koliuchka);
     this.spikeMat.color.setHex(scared ? (flash ? FRIGHT_FLASH : FRIGHT_SPIKES) : SPIKES);
     this.body.position.x = scared ? Math.sin(this.time * 60) * 0.03 : 0;
+
+    // Stunned: dizzy wobble and circling stars.
+    this.stars.visible = e.stun > 0;
+    this.stars.rotation.y += dt * 6;
+    this.body.rotation.z = e.stun > 0 ? Math.sin(this.time * 18) * 0.2 : 0;
   }
 }

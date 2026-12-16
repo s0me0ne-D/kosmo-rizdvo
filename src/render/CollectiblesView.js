@@ -11,7 +11,7 @@ const CANDY_Y = 0.12; // the cane stands on the snow
 const BAUBLE_Y = 0.35;
 
 /** Diagonal red and white stripes that wrap around the cane. */
-function stripeTexture() {
+export function stripeTexture() {
   const size = 64;
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -51,7 +51,7 @@ class HookCurve extends THREE.Curve {
 }
 
 /** Candy cane: a straight stick with a hook on top, as one tube. */
-function caneGeometry(s) {
+export function caneGeometry(s) {
   const height = 0.42 * s;
   const hook = 0.1 * s;
   const path = new THREE.CurvePath();
