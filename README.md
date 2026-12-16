@@ -26,6 +26,21 @@ Every push to `main` builds the game and publishes it to GitHub Pages
 
 The game will be available at: https://s0me0ne-d.github.io/kosmo-rizdvo/
 
+## World leaderboard (Supabase)
+
+The top 10 is stored in [Supabase](https://supabase.com). Players don't sign up: the game reads the
+public `scores` table and writes only through the validated `submit_score` function.
+
+1. In the Supabase dashboard open **SQL Editor → New query**, paste [`supabase/schema.sql`](supabase/schema.sql)
+   and press **Run** (safe to run again).
+2. Local development: copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_ANON_KEY` (Project Settings → API; the **anon/publishable** key only).
+3. GitHub Pages: add the same two names as **Settings → Secrets and variables → Actions → Variables**
+   (variables, not secrets: both values are public by design). The deploy workflow passes them to the build.
+
+Without these values the game still works; the leaderboard simply stays offline.
+In dev builds the console has a temporary helper: `await lb.top()`, `await lb.submitLast('Name')`.
+
 ## Structure
 
 ```

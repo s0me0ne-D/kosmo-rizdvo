@@ -201,6 +201,7 @@ export class Game {
     this.lives = CONFIG.player.startLives;
     this.nextLifeAt = CONFIG.player.extraLifeEvery;
     this.roundNumber = 1;
+    this.playTime = 0; // seconds of real play (pauses and the info page excluded), for the leaderboard
     this.hud.setLives(this.lives);
     this.startRound();
   }
@@ -436,6 +437,7 @@ export class Game {
           if (prev === STATES.MENU) this.newGame();
         },
         update: (dt) => {
+          this.playTime += dt;
           const cmd = this.input.consume();
           this.#applyPowerUps();
           this.player.request(cmd.direction);
@@ -481,6 +483,7 @@ export class Game {
           bus.emit('roundWin', this.roundNumber);
         },
         update: (dt) => {
+          this.playTime += dt; // the "round complete" screen is part of the run
           this.roundTimer -= dt;
           if (this.roundTimer <= 0) {
             this.roundNumber++;
@@ -514,7 +517,9 @@ export class Game {
           this.gameOverTimer = setTimeout(() => {
             if (this.fsm.is(STATES.GAME_OVER)) this.menu.show('gameover', { score, round, best: Math.max(best, score), isRecord });
           }, 700);
-          bus.emit('gameOver', { score, round });
+          const durationMs = Math.round(this.playTime * 1000);
+          this.lastResult = { score, round, durationMs };
+          bus.emit('gameOver', { score, round, durationMs });
         },
         exit: () => {
           clearTimeout(this.gameOverTimer);
