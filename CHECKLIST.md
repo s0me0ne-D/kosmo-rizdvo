@@ -109,7 +109,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - The page's snow is a fresh layer (a dense grid) that really melts: where the stream lands the snow sinks into a soft-edged hollow, turns wet yellow (darker at the bottom) and the hollow spreads unevenly; a little steam rises while it is warm. Replaces the flat yellow spots.
 - [x] **New look for Svarliuk on the board** (2026-12-16, PR #24, Denis's request)
   - He runs on his legs instead of hovering: legs and arms swing with each step, a small bounce, he leans into the run (more while dashing).
-  - Outfit: a knitted green-and-white beanie with a red ornament band and a fluffy pompom, a cranberry puffer jacket with a white fluffy hem and golden buttons, the striped scarf, and red Christmas boots with white cuffs. Furry lime head with tufty ears, hands and legs (shell fur, shared with the info page in `Fur.js`). Original design: no Santa hat.
+  - Outfit: a red Christmas hat with a long floppy tip, a wide fluffy white band and a fluffy pompom (Denis's reference), a cranberry puffer jacket with a white fluffy hem and golden buttons, the striped scarf, and red Christmas boots with white cuffs. Furry lime head with tufty ears, hands and legs (shell fur, shared with the info page in `Fur.js`).
   - Still carries the sack with a stolen gift, turns blue in Festive spirit, shows stun stars and the health bar (the bar's red fill now draws correctly over its background).
 
 ## Stage E. Mobile controls, sound, menus

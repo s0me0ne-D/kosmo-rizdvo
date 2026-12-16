@@ -41,41 +41,6 @@ function canvasTexture(w, h, draw, repeat = [1, 1]) {
   return t;
 }
 
-/** Knitted beanie: green and white stripes with knit stitches. */
-const beanieTexture = () =>
-  canvasTexture(64, 64, (ctx, w, h) => {
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = i % 2 ? '#f4efe4' : '#1f7a4a';
-      ctx.fillRect(0, i * 8, w, 8);
-    }
-    // Little "V" stitches.
-    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-    ctx.lineWidth = 1;
-    for (let y = 0; y < h; y += 4) {
-      for (let x = 0; x < w; x += 4) {
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + 2, y + 3);
-        ctx.lineTo(x + 4, y);
-        ctx.stroke();
-      }
-    }
-  }, [6, 1]);
-
-/** Hat band: red with a white zigzag ornament and dots. */
-const bandTexture = () =>
-  canvasTexture(128, 32, (ctx, w, h) => {
-    ctx.fillStyle = '#c8202e';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#f4efe4';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += 16) ctx.lineTo(x, x % 32 ? 8 : 24);
-    ctx.stroke();
-    ctx.fillStyle = '#ffc94a';
-    for (let x = 8; x < w; x += 16) ctx.fillRect(x - 2, (x + 8) % 32 ? 24 : 6, 4, 4);
-  }, [4, 1]);
-
 /** Quilted puffer jacket: cranberry with darker stitched bands. */
 const jacketTexture = () =>
   canvasTexture(32, 64, (ctx, w, h) => {
@@ -101,7 +66,7 @@ const FLASH_TIP = 0xffffff;
 
 /**
  * Svarliuk: a furry lime creature with amber eyes and a sly grin, in a
- * knitted green-and-white beanie with a pompom, a cranberry puffer jacket with
+ * red Christmas hat with a floppy tip, a fluffy white band and a pompom, a cranberry puffer jacket with
  * a white fluffy trim, a striped scarf and red Christmas boots. He runs on
  * his legs (no hovering) and carries a sack on his back (a stolen gift peeks
  * out of it). A health bar floats above his head. Display only.
@@ -226,20 +191,35 @@ export class BossView {
     grin.rotation.set(-0.3, 0, Math.PI);
     head.add(grin);
 
-    // Knitted beanie with an ornament band and a fluffy pompom.
-    const beanie = new THREE.Mesh(
-      new THREE.SphereGeometry(0.235 * s, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-      mat(0xffffff, { map: beanieTexture(), roughness: 1 }),
-    );
-    beanie.scale.set(1, 0.85, 1);
-    beanie.position.set(0, 0.13 * s, -0.04 * s);
-    beanie.rotation.x = -0.5; // pushed back, so the face shows
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * s, 0.24 * s, 0.065 * s, 24, 1, true), mat(0xffffff, { map: bandTexture(), roughness: 1, side: THREE.DoubleSide }));
-    band.position.set(0, 0.135 * s, -0.05 * s);
-    band.rotation.x = -0.5;
-    const pompom = whiteFur(new THREE.SphereGeometry(0.055 * s, 14, 10), 0.03 * s, [3, 2]);
-    pompom.position.set(0, 0.3 * s, -0.2 * s);
-    head.add(beanie, band, pompom);
+    // Red Christmas hat: a soft cone whose long tip flops to the side,
+    // a wide fluffy white band and a fluffy pompom at the tip.
+    const hat = new THREE.Group();
+    hat.position.set(0, 0.11 * s, -0.03 * s);
+    hat.rotation.x = -0.35; // pushed back, so the face shows
+    const H = 0.52 * s;
+    const coneGeo = new THREE.CylinderGeometry(0.025 * s, 0.215 * s, H, 20, 20, true);
+    coneGeo.translate(0, H / 2, 0);
+    const cp = coneGeo.attributes.position;
+    const bend = (x, y) => {
+      const t = y / H;
+      return [x + 0.42 * s * t * t, y * (1 - 0.75 * t * t)]; // the tip flops over to the side
+    };
+    for (let k = 0; k < cp.count; k++) {
+      const [x, y] = bend(cp.getX(k), cp.getY(k));
+      cp.setX(k, x);
+      cp.setY(k, y);
+    }
+    coneGeo.computeVertexNormals();
+    const cap = new THREE.Mesh(coneGeo, mat(0xc8202e, { roughness: 0.7, side: THREE.DoubleSide }));
+    const bandGeo = new THREE.TorusGeometry(0.215 * s, 0.055 * s, 10, 28);
+    const band = whiteFur(bandGeo, 0.03 * s, [16, 3]);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.02 * s;
+    const pompom = whiteFur(new THREE.SphereGeometry(0.06 * s, 14, 10), 0.03 * s, [3, 2]);
+    const [tx, ty] = bend(0, H);
+    pompom.position.set(tx + 0.02 * s, ty - 0.04 * s, 0);
+    hat.add(cap, band, pompom);
+    head.add(hat);
     this.head = head;
 
     // Sack on the back; grows a bit and shows the gift while carrying one.
