@@ -251,7 +251,7 @@ export class Game {
       speed: enemySpeed(round) * CONFIG.boss.speedFactor,
       delay: CONFIG.boss.spawnDelay,
     });
-    this.bossView = new BossView(this.renderer.scene, this.grid, this.boss, this.camera.camera);
+    this.bossView = new BossView(this.renderer.scene, this.grid, this.boss, this.camera.persp);
     this.bossView.visible = this.level.visible;
   }
 

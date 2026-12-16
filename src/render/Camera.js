@@ -1,91 +1,123 @@
 import * as THREE from 'three';
 
-// The board faces the player with its near edge (not a corner): the camera
-// looks straight "up" the level, tilted ~55° down from horizontal.
+// A real 3D view: a perspective camera tilted down at the board, which faces
+// the player with its near edge (not a corner), close enough that the board
+// fills the screen.
 const AZIMUTH = 0;
-const ELEVATION = (55 * Math.PI) / 180;
-// Far enough that tall things near the bottom of the view (Svarliuk's legs on
-// the info page) never cross the near plane; orthographic, so the size is the same.
+const ELEVATION = (48 * Math.PI) / 180;
+const FOV = 42; // vertical field of view, degrees
+// The info page is laid out for an orthographic view; that camera sits this
+// far back so tall things near the bottom of the view (Svarliuk's legs) never
+// cross its near plane. Orthographic, so the distance does not change the size.
 export const CAMERA_DISTANCE = 80;
 // Empty margin around the board, as a fraction of the visible size.
-const PADDING = 1.03;
+const PADDING = 1.02;
 // Height above the ground that must stay in frame (trees, characters).
-const CONTENT_HEIGHT = 2;
+const CONTENT_HEIGHT = 1.2;
 
 /**
- * Orthographic camera tilted down at the board that always fits all of it,
- * both on landscape and portrait screens.
+ * Perspective camera that always fits the whole board, on landscape and
+ * portrait screens. While the how-to-play page is on screen an orthographic
+ * twin (same direction, same scale at the point looked at) takes over.
  */
 export class Camera {
   constructor() {
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    this.aspect = window.innerWidth / window.innerHeight;
+    this.height = window.innerHeight;
+    this.persp = new THREE.PerspectiveCamera(FOV, this.aspect, 0.5, 400);
+    this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    this.camera = this.persp;
     this.target = new THREE.Vector3(0, 0, 0);
     this.dir = new THREE.Vector3(
       Math.cos(ELEVATION) * Math.sin(AZIMUTH),
       Math.sin(ELEVATION),
       Math.cos(ELEVATION) * Math.cos(AZIMUTH),
     );
+    this.distance = 30;
+    this.center = new THREE.Vector3(); // where the fitted view looks (on the ground)
     this.board = { width: 11, height: 11 };
     // Extra shift of the whole view (e.g. sliding over to the instructions).
     this.offset = new THREE.Vector3();
     this.pan = null;
-    this.aspect = window.innerWidth / window.innerHeight;
-    this.height = window.innerHeight;
     // Screen pixels kept free of the board at the top and bottom
     // (HUD, on-screen touch controls).
     this.insets = { top: 0, bottom: 0 };
     this.#place();
   }
 
+  /** Switches between the perspective view and its orthographic twin. */
+  set orthographic(on) {
+    this.camera = on ? this.ortho : this.persp;
+  }
+
+  get orthographic() {
+    return this.camera === this.ortho;
+  }
+
   #place() {
-    const look = this.target.clone().add(this.offset);
-    this.camera.position.copy(look).addScaledVector(this.dir, CAMERA_DISTANCE);
-    this.camera.lookAt(look);
-    this.camera.updateMatrixWorld();
+    const look = this.target.clone().add(this.center).add(this.offset);
+    this.persp.position.copy(look).addScaledVector(this.dir, this.distance);
+    this.persp.lookAt(look);
+    this.persp.updateMatrixWorld();
+    this.ortho.position.copy(look).addScaledVector(this.dir, CAMERA_DISTANCE);
+    this.ortho.lookAt(look);
+    this.ortho.updateMatrixWorld();
   }
 
   /** Fits a board of `width` × `height` world units centred on the origin. */
   fitToBoard(width, height) {
     this.board = { width, height };
-    this.#place();
+    const c = this.persp;
+    c.aspect = this.aspect;
+    c.updateProjectionMatrix();
 
-    // Project the board's bounding box into camera space and measure it.
-    const inv = this.camera.matrixWorldInverse;
+    // Screen area (in NDC) the board may use.
+    const yTop = 1 - (2 * this.insets.top) / this.height;
+    const yBottom = -1 + (2 * this.insets.bottom) / this.height;
+    const freeH = Math.max(0.6, yTop - yBottom);
+    const right = new THREE.Vector3(this.dir.z, 0, -this.dir.x).normalize();
+    const away = new THREE.Vector3(-this.dir.x, 0, -this.dir.z).normalize();
+    const elev = Math.asin(this.dir.y);
+    const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+
+    // Projection is not linear in the distance, so close in on the fit in a few passes.
     const v = new THREE.Vector3();
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const x of [-width / 2, width / 2]) {
-      for (const z of [-height / 2, height / 2]) {
-        for (const y of [-0.5, CONTENT_HEIGHT]) {
-          v.set(x, y, z).applyMatrix4(inv);
-          minX = Math.min(minX, v.x);
-          maxX = Math.max(maxX, v.x);
-          minY = Math.min(minY, v.y);
-          maxY = Math.max(maxY, v.y);
+    const saved = this.offset.clone();
+    this.offset.set(0, 0, 0);
+    for (let pass = 0; pass < 8; pass++) {
+      this.#place();
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const x of [-width / 2, width / 2]) {
+        for (const z of [-height / 2, height / 2]) {
+          for (const y of [-0.5, CONTENT_HEIGHT]) {
+            v.set(x, y, z).project(c);
+            minX = Math.min(minX, v.x);
+            maxX = Math.max(maxX, v.x);
+            minY = Math.min(minY, v.y);
+            maxY = Math.max(maxY, v.y);
+          }
         }
       }
+      const scale = Math.max(((maxX - minX) * PADDING) / 2, ((maxY - minY) * PADDING) / freeH);
+      // Move the look point so the board sits in the middle of the free area.
+      const halfH = this.distance * tan;
+      const ex = (minX + maxX) / 2;
+      const ey = (minY + maxY) / 2 - (yTop + yBottom) / 2;
+      this.center.addScaledVector(right, ex * halfH * this.aspect);
+      this.center.addScaledVector(away, (ey * halfH) / Math.sin(elev));
+      this.distance *= scale;
     }
+    this.offset.copy(saved);
+    this.#place();
 
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    let halfW = ((maxX - minX) / 2) * PADDING;
-    let halfH = ((maxY - minY) / 2) * PADDING;
-    // The board has to fit into the screen minus the insets.
-    const { top, bottom } = this.insets;
-    const free = Math.max(0.4, (this.height - top - bottom) / this.height);
-    const aspect = this.aspect / free;
-    // Grow whichever side is too short for the free area's aspect ratio.
-    if (halfW / halfH < aspect) halfW = halfH * aspect;
-    else halfH = halfW / aspect;
-    // Back to the whole screen, with the board centred in the free area.
-    halfH /= free;
-    const shift = ((top - bottom) / 2) * ((2 * halfH) / this.height);
-
-    const c = this.camera;
-    c.left = cx - halfW;
-    c.right = cx + halfW;
-    c.top = cy + shift + halfH;
-    c.bottom = cy + shift - halfH;
-    c.updateProjectionMatrix();
+    // The orthographic twin: same scale at the point looked at.
+    const halfH = this.distance * tan;
+    const o = this.ortho;
+    o.left = -halfH * this.aspect;
+    o.right = halfH * this.aspect;
+    o.top = halfH;
+    o.bottom = -halfH;
+    o.updateProjectionMatrix();
   }
 
   /** Short zoom-in and back (e.g. when the boss appears). */
@@ -121,15 +153,16 @@ export class Camera {
     if (this.pulseDuration == null) return;
     this.pulseTime += dt;
     const t = Math.min(1, this.pulseTime / this.pulseDuration);
-    this.camera.zoom = 1 + Math.sin(Math.PI * t) * this.pulseAmount;
-    this.camera.updateProjectionMatrix();
+    this.persp.zoom = 1 + Math.sin(Math.PI * t) * this.pulseAmount;
+    this.persp.updateProjectionMatrix();
     if (t >= 1) this.pulseDuration = null;
   }
 
   /** Half of the visible diagonal in world units (used to size the snowfall). */
   get viewRadius() {
-    const c = this.camera;
-    return Math.hypot(c.right - c.left, c.top - c.bottom) / 2;
+    const c = this.ortho;
+    // The far side of a tilted perspective view shows more ground.
+    return (Math.hypot(c.right - c.left, c.top - c.bottom) / 2) * 1.4;
   }
 
   /** Keeps `top` / `bottom` screen pixels free of the board. */
