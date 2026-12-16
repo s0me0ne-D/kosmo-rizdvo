@@ -161,3 +161,59 @@
     animation-duration: 0.01s;
   }
 }
+
+/* How-to-play page buttons */
+.info-btn,
+.info-back {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 16, 48, 0.72);
+  color: #ffc94a;
+  font-family: 'Rubik', system-ui, sans-serif;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.25s ease, transform 0.15s ease;
+}
+.info-btn {
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 22px;
+  font-style: italic;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.info-back {
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 48px;
+  padding: 0 26px;
+  border-radius: 24px;
+  font-size: clamp(16px, 2.6vw, 20px);
+  background: #e8384f;
+  color: #fff;
+  border: 0;
+}
+.info-btn:hover {
+  transform: scale(1.08);
+}
+.info-back:hover {
+  background: #ff4d63;
+}
+.info-btn:focus-visible,
+.info-back:focus-visible {
+  outline: 3px solid #ffc94a;
+  outline-offset: 3px;
+}
+.info-btn.hidden,
+.info-back.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+canvas.info-mode {
+  cursor: crosshair;
+}

@@ -3,7 +3,9 @@ import * as THREE from 'three';
 // Isometric-style view: 45° around the vertical axis, ~45° down from horizontal.
 const AZIMUTH = Math.PI / 4;
 const ELEVATION = Math.PI / 4;
-export const CAMERA_DISTANCE = 30;
+// Far enough that tall things near the bottom of the view (Svarliuk's legs on
+// the info page) never cross the near plane; orthographic, so the size is the same.
+export const CAMERA_DISTANCE = 80;
 // Empty margin around the board, as a fraction of the visible size.
 const PADDING = 1.12;
 // Height above the ground that must stay in frame (trees, characters).
@@ -15,7 +17,7 @@ const CONTENT_HEIGHT = 2;
  */
 export class Camera {
   constructor() {
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
     this.target = new THREE.Vector3(0, 0, 0);
     this.dir = new THREE.Vector3(
       Math.cos(ELEVATION) * Math.sin(AZIMUTH),
@@ -23,13 +25,17 @@ export class Camera {
       Math.cos(ELEVATION) * Math.cos(AZIMUTH),
     );
     this.board = { width: 11, height: 11 };
+    // Extra shift of the whole view (e.g. sliding over to the instructions).
+    this.offset = new THREE.Vector3();
+    this.pan = null;
     this.aspect = window.innerWidth / window.innerHeight;
     this.#place();
   }
 
   #place() {
-    this.camera.position.copy(this.target).addScaledVector(this.dir, CAMERA_DISTANCE);
-    this.camera.lookAt(this.target);
+    const look = this.target.clone().add(this.offset);
+    this.camera.position.copy(look).addScaledVector(this.dir, CAMERA_DISTANCE);
+    this.camera.lookAt(look);
     this.camera.updateMatrixWorld();
   }
 
@@ -77,7 +83,29 @@ export class Camera {
     this.pulseDuration = duration;
   }
 
+  /** Screen-left direction on the ground (unit vector, y = 0). */
+  get leftOnGround() {
+    return new THREE.Vector3(-this.dir.z, 0, this.dir.x).normalize();
+  }
+
+  /** Smoothly slide the view so it looks at `offset` from the board; calls `done` at the end. */
+  panTo(offset, duration = 1.1, done = null) {
+    this.pan = { from: this.offset.clone(), to: offset.clone(), time: 0, duration, done };
+  }
+
   update(dt) {
+    if (this.pan) {
+      const p = this.pan;
+      p.time += dt;
+      const t = Math.min(1, p.time / p.duration);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // ease in-out
+      this.offset.lerpVectors(p.from, p.to, e);
+      this.#place();
+      if (t >= 1) {
+        this.pan = null;
+        p.done?.();
+      }
+    }
     if (this.pulseDuration == null) return;
     this.pulseTime += dt;
     const t = Math.min(1, this.pulseTime / this.pulseDuration);
@@ -86,7 +114,7 @@ export class Camera {
     if (t >= 1) this.pulseDuration = null;
   }
 
-  /** Half of the visible diagonal in world units (used to size the sky). */
+  /** Half of the visible diagonal in world units (used to size the snowfall). */
   get viewRadius() {
     const c = this.camera;
     return Math.hypot(c.right - c.left, c.top - c.bottom) / 2;
