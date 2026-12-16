@@ -1,6 +1,7 @@
 import './ui/ui.css';
 import './ui/hud.css';
 import { Game } from './core/Game.js';
+import { initLeaderboard } from './net/Leaderboard.js';
 
 const game = new Game({
   canvas: document.getElementById('game'),
@@ -8,20 +9,8 @@ const game = new Game({
 });
 game.start();
 
+// Results that could not be sent earlier go out now or when the network is back.
+initLeaderboard();
+
 // Handy for debugging in the browser console during development.
-if (import.meta.env.DEV) {
-  window.game = game;
-  // Temporary leaderboard test (step 16; removed in step 17 when the UI is in):
-  //   await lb.top()                 → the world top 10
-  //   await lb.submitLast('Денис')   → sends the last finished game
-  //   await lb.submit({ name, score, round, durationMs })
-  import('./net/Leaderboard.js').then((L) => {
-    window.lb = {
-      enabled: L.leaderboardEnabled,
-      top: L.fetchTop10,
-      submit: L.submit,
-      submitLast: (name) =>
-        game.lastResult ? L.submit({ name, ...game.lastResult }) : Promise.resolve({ ok: false, error: 'no game yet' }),
-    };
-  });
-}
+if (import.meta.env.DEV) window.game = game;

@@ -15,6 +15,9 @@ const KEYMAP = {
 export class Keyboard {
   constructor(input, target = window) {
     target.addEventListener('keydown', (e) => {
+      // Keys typed into a text field (the player's name) are not game commands.
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       const dir = KEYMAP[e.code];
       if (dir) {
         e.preventDefault(); // no page scrolling with arrows

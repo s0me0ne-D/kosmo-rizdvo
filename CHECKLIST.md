@@ -160,7 +160,12 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - Keys come from `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (`.env.local`, git-ignored; `.env.example` tracked); `deploy.yml` passes them from repository variables. README explains the setup.
   - Temporary DEV helper in the console: `await lb.top()`, `await lb.submitLast('Name')` (removed in step 17).
   - Security pass (Denis's request): one-time run ids (`start_run`) so the server checks the duration against its own clock; private `runs` table; new tables/functions in `public` get no API access by default; Content Security Policy in the production page; workflow actions pinned to SHAs and `npm ci --ignore-scripts`; `npm audit` clean; no secrets in git history.
-- [ ] Step 17. Name entry, top 10 and offline mode
+- [x] Step 17. Name entry, top 10 and offline mode (2026-12-16)
+  - Game over (only after the last life): a "Твоє ім’я" field with the last used name, "Зберегти рекорд" (or Enter). Same rule as the server: 2–16 Ukrainian/Latin letters, digits, space, `_`, `-`, apostrophe; plus a small rude-word filter (`CONFIG.names.banned`, `systems/NameFilter.js`, catches Latin look-alikes). Then the world top 10 (most points first) with the player's row highlighted, or their place below it, and "Ти на N місці у світі!".
+  - While the name field has focus, keys go to it (no mute on M, no game input); on phones the panel moves to the top so the keyboard doesn't cover it.
+  - "Рекорди": tabs "Світ" (Supabase) and "Мої" (this device); a spinning snowflake while loading; without a connection "Немає з’єднання, показуємо твої рекорди". This device's results are highlighted in the world table.
+  - Offline: every result is always kept locally. If sending fails on the network, it waits in `pendingScores` (localStorage) and goes out on the `online` event or the next start. A run id that could not be had at the start is retried every 15 s during the game; a game played entirely offline stays on the device only (the server can't time it).
+  - Errors: rate limit → "Зачекай кілька секунд"; supabase-js retries turned off so the offline message shows at once. The DEV console helper is gone.
 
 ## Stage G. Visuals and levels
 
