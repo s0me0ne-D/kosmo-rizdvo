@@ -414,7 +414,7 @@ export class Game {
           this.#applyPowerUps();
           this.player.request(cmd.direction);
           if (cmd.fire) this.#fire();
-          this.player.update(dt, this.input.held);
+          this.player.update(dt);
           this.score.update(dt);
           this.items.collectAt(this.player.x, this.player.y);
           if (this.powerUps.is(POWER.MAGNET)) {

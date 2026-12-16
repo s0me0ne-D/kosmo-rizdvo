@@ -47,8 +47,7 @@ export const CONFIG = {
     speed: 4.8,
     speedPerRound: 0.1,
     maxSpeed: 5.6,
-    holdToRepeat: true, // holding a direction key keeps stepping cell by cell
-    repeatDelay: 0.3, // seconds a key must be held before steps repeat
+    repeatDelay: 0.3, // seconds a key counts as "held" (Input.held; not used for movement)
     startLives: 3,
     extraLifeEvery: 10000, // points for +1 life
     maxLives: 5,
