@@ -61,9 +61,17 @@ src/
 This repository is public.
 
 - Never commit secrets: `.env*` files are git-ignored (only `.env.example` with empty values is tracked).
-- The Supabase **anon/publishable** key is the only key the game uses; it is passed at build time from GitHub Actions variables. The `service_role` key is never used in this project.
-- The leaderboard database relies on Row Level Security: the public can only read, and writes go through one validated RPC function.
-- Player names are validated and filtered before they are sent.
-- The deploy workflow uses least-privilege permissions per job.
+- The Supabase **anon/publishable** key is the only key the game uses; it is public by design and passed at
+  build time from GitHub Actions variables. The `service_role` / secret key is never used in this project.
+- Leaderboard database (`supabase/schema.sql`): Row Level Security on every table; the public can only read
+  the safe columns of `scores`; writes go only through `start_run` / `submit_score`, which check the name,
+  the numbers, rate limits and the real time since the game started on the server (one-time run id).
+  New tables in `public` get no API access by default.
+- Player names may contain only letters, digits, space, `_`, `-` and the apostrophe, and the UI renders
+  them as text, never as HTML.
+- The production page has a Content Security Policy: scripts only from this site, network only to this
+  site and the Supabase project.
+- The deploy workflow uses least-privilege permissions per job, actions pinned to commit SHAs, and
+  `npm ci --ignore-scripts`.
 
 Step progress: [CHECKLIST.md](CHECKLIST.md). Assets and licenses: [CREDITS.md](CREDITS.md).

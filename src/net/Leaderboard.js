@@ -4,8 +4,14 @@
 //
 // Every call resolves (never throws) so the game keeps running offline, without
 // keys or when the server is down:
+//   startRun()   → Promise<runId | null>  (call when a game starts)
 //   fetchTop10() → { ok: true, rows } | { ok: false, error }
 //   submit(...)  → { ok: true, id, rank } | { ok: false, error }
+// The server only accepts a result with the one-time run id of that game and
+// checks its duration against the server's own clock (anti-cheat).
+//
+// Names come from other players: always render them with textContent, never
+// innerHTML. (The server already allows only letters, digits, space, _, - and ').
 // error is one of: 'offline' (no keys / no network), 'timeout', 'rate_limited',
 // 'invalid_name', 'impossible_result', 'invalid_result', 'server'.
 import { Storage } from '../core/Storage.js';
@@ -14,7 +20,7 @@ const URL = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const TIMEOUT_MS = 5000;
 const TOP = 10;
-const KNOWN_ERRORS = ['rate_limited', 'invalid_name', 'impossible_result', 'invalid_result', 'invalid_session'];
+const KNOWN_ERRORS = ['rate_limited', 'invalid_name', 'impossible_result', 'invalid_result', 'invalid_session', 'invalid_run'];
 
 /** True when the build has Supabase keys; otherwise the leaderboard is offline-only. */
 export const leaderboardEnabled = Boolean(URL && KEY);
@@ -105,10 +111,23 @@ export async function fetchTop10() {
   return { ok: true, rows };
 }
 
-/** Sends a finished game. The server validates the name and the numbers again. */
-export async function submit({ name, score, round, durationMs }) {
+/**
+ * Asks the server to start a run when a game begins. Never rejects: resolves to
+ * the run id, or null when offline / without keys (that game can't go to the world table).
+ */
+export function startRun() {
+  if (!leaderboardEnabled) return Promise.resolve(null);
+  return run((sb) => sb.rpc('start_run', { p_session_id: sessionId() })).then(({ data, error }) =>
+    error || typeof data !== 'string' ? null : data,
+  );
+}
+
+/** Sends a finished game. `run` is the promise from startRun(). The server validates everything again. */
+export async function submit({ name, score, round, durationMs, run: runPromise }) {
   const clean = String(name ?? '').trim().replace(/\s+/g, ' ');
   if (clean.length < 2 || clean.length > 16) return { ok: false, error: 'invalid_name' };
+  const runId = await runPromise;
+  if (!runId) return { ok: false, error: leaderboardEnabled ? 'invalid_run' : 'offline' };
   const { data, error } = await run((sb) =>
     sb.rpc('submit_score', {
       p_name: clean,
@@ -116,10 +135,11 @@ export async function submit({ name, score, round, durationMs }) {
       p_round: Math.max(1, Math.floor(round)),
       p_duration_ms: Math.max(1000, Math.round(durationMs)),
       p_session_id: sessionId(),
+      p_run_id: runId,
     }),
   );
   if (error) return { ok: false, error };
   return { ok: true, id: data?.id, rank: data?.rank };
 }
 
-export const Leaderboard = { enabled: leaderboardEnabled, fetchTop10, submit, sessionId };
+export const Leaderboard = { enabled: leaderboardEnabled, startRun, fetchTop10, submit, sessionId };

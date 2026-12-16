@@ -1,13 +1,17 @@
 -- Kosmo-Rizdvo world leaderboard (Supabase / Postgres).
 --
 -- Run once in the Supabase dashboard: SQL Editor → New query → paste this file → Run.
--- It is safe to run again: it replaces the function and keeps the table and its data.
+-- It is safe to run again: it replaces the functions and keeps the tables and their data.
 --
 -- Security model (no accounts, the browser only has the anon/publishable key):
 --   * RLS is on. The public (anon) can only SELECT a few columns of `scores`.
 --   * Nobody can INSERT/UPDATE/DELETE directly. The only way in is the
 --     `submit_score` function, which validates every field and applies caps.
 --   * `session_id` (a random id the game keeps in localStorage) is never readable.
+--   * Each game gets a one-time run id from `start_run`, so results are checked
+--     against the server's clock, not only the numbers the browser sends.
+--   * Names allow only letters, digits, space, _, - and the apostrophe, so they
+--     can never carry HTML or script. The UI must still render them as text.
 
 -- ---------------------------------------------------------------------------
 -- Table
@@ -47,6 +51,66 @@ create policy "scores are public to read"
 -- No insert/update/delete policies: direct writes are rejected.
 
 -- ---------------------------------------------------------------------------
+-- Runs: the server's own clock for every game
+-- ---------------------------------------------------------------------------
+-- When a game starts, the client calls start_run() and gets a one-time run id.
+-- submit_score() accepts a result only with an unused run id of the same
+-- session, and only if the claimed duration is not longer than the real time
+-- since that run started. So a cheater cannot claim a long game (and a big
+-- score) without actually waiting that long, and every run counts once.
+create table if not exists public.runs (
+  id         uuid        primary key default gen_random_uuid(),
+  session_id uuid        not null,
+  started_at timestamptz not null default now(),
+  used       boolean     not null default false
+);
+
+comment on table public.runs is 'Kosmo-Rizdvo game runs (server start time). Private: only the RPC functions touch it.';
+
+create index if not exists runs_started_idx on public.runs (started_at);
+create index if not exists runs_session_idx on public.runs (session_id, started_at desc);
+
+alter table public.runs enable row level security;
+revoke all on table public.runs from anon, authenticated;
+-- No policies and no grants: the API cannot read or write this table directly.
+
+create or replace function public.start_run(p_session_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c_keep              constant interval := interval '24 hours';
+  c_session_per_min   constant integer  := 10;
+  c_global_per_minute constant integer  := 600;
+  v_id uuid;
+begin
+  if p_session_id is null then
+    raise exception 'invalid_session' using errcode = '22023';
+  end if;
+
+  -- Old runs are useless (a game lasts at most 3 h): keep the table small.
+  delete from public.runs r where r.started_at < now() - c_keep;
+
+  if (select count(*) from public.runs r
+      where r.session_id = p_session_id and r.started_at > now() - interval '1 minute') >= c_session_per_min
+     or (select count(*) from public.runs r
+      where r.started_at > now() - interval '1 minute') >= c_global_per_minute then
+    raise exception 'rate_limited' using errcode = 'P0001';
+  end if;
+
+  insert into public.runs (session_id) values (p_session_id) returning id into v_id;
+  return v_id;
+end;
+$$;
+
+comment on function public.start_run(uuid) is 'Starts a Kosmo-Rizdvo game run; returns its one-time id for submit_score().';
+
+revoke all on function public.start_run(uuid) from public;
+grant execute on function public.start_run(uuid) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
 -- submit_score: the only way to add a result
 -- ---------------------------------------------------------------------------
 -- Anti-cheat caps, taken from the balance in src/config.js (step 16; level 1 only):
@@ -64,14 +128,20 @@ create policy "scores are public to read"
 --   * Duration up to 3 hours (pauses are not counted by the game).
 --   * Rate limit: one result per 30 s from the same session_id, and at most
 --     120 results a minute from everyone (stops scripted floods with new ids).
+--   * Run: an unused run id from start_run() of the same session, and the claimed
+--     duration may not exceed the server time since that run started (+5 s slack).
 --
 -- Step 21 (five levels, cycle multipliers, cycle bonus) must raise these caps.
+-- The first version had no run id; remove it so it cannot be used any more.
+drop function if exists public.submit_score(text, integer, integer, integer, uuid);
+
 create or replace function public.submit_score(
   p_name        text,
   p_score       integer,
   p_round       integer,
   p_duration_ms integer,
-  p_session_id  uuid
+  p_session_id  uuid,
+  p_run_id      uuid
 )
 returns jsonb
 language plpgsql
@@ -85,11 +155,13 @@ declare
   c_max_duration_ms   constant integer := 3 * 60 * 60 * 1000;
   c_session_cooldown  constant interval := interval '30 seconds';
   c_global_per_minute constant integer := 120;
+  c_clock_slack_ms    constant integer := 5000;
 
   v_name    text;
   v_seconds numeric;
   v_id      bigint;
   v_rank    bigint;
+  v_started timestamptz;
 begin
   -- Name: trim, collapse inner spaces, then allow only Ukrainian/Latin letters,
   -- digits, space, _, - and the apostrophe (2-16 characters).
@@ -101,6 +173,10 @@ begin
 
   if p_session_id is null then
     raise exception 'invalid_session' using errcode = '22023';
+  end if;
+
+  if p_run_id is null then
+    raise exception 'invalid_run' using errcode = '22023';
   end if;
 
   if p_score is null or p_round is null or p_duration_ms is null
@@ -119,7 +195,7 @@ begin
     raise exception 'impossible_result' using errcode = '22023';
   end if;
 
-  -- Rate limits.
+  -- Rate limits (checked before the run, so a flood cannot burn run ids).
   if exists (
     select 1 from public.scores s
     where s.session_id = p_session_id
@@ -132,6 +208,19 @@ begin
      >= c_global_per_minute then
     raise exception 'rate_limited' using errcode = 'P0001';
   end if;
+
+  -- The run: started on the server, by this session, not used yet, and long enough ago.
+  select r.started_at into v_started
+  from public.runs r
+  where r.id = p_run_id and r.session_id = p_session_id and not r.used
+  for update;
+  if v_started is null then
+    raise exception 'invalid_run' using errcode = '22023';
+  end if;
+  if p_duration_ms > extract(epoch from (now() - v_started)) * 1000 + c_clock_slack_ms then
+    raise exception 'impossible_result' using errcode = '22023';
+  end if;
+  update public.runs set used = true where id = p_run_id;
 
   insert into public.scores (name, score, round_reached, duration_ms, session_id)
   values (v_name, p_score, p_round, p_duration_ms, p_session_id)
@@ -146,15 +235,21 @@ begin
 end;
 $$;
 
-comment on function public.submit_score(text, integer, integer, integer, uuid)
+comment on function public.submit_score(text, integer, integer, integer, uuid, uuid)
   is 'Validates and stores a Kosmo-Rizdvo result; returns {id, rank}.';
 
-revoke all on function public.submit_score(text, integer, integer, integer, uuid) from public;
-grant execute on function public.submit_score(text, integer, integer, integer, uuid) to anon, authenticated;
+revoke all on function public.submit_score(text, integer, integer, integer, uuid, uuid) from public;
+grant execute on function public.submit_score(text, integer, integer, integer, uuid, uuid) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Housekeeping
 -- ---------------------------------------------------------------------------
+-- Tables and functions created later in `public` must not be open to the API
+-- by default; every grant has to be written out like the ones above.
+alter default privileges for role postgres in schema public revoke all on tables    from anon, authenticated;
+alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
+alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated, public;
+
 -- Projects created with "auto-enable RLS" get an event-trigger helper in
 -- `public`. It is not meant to be called over the API, so close it there.
 do $$
