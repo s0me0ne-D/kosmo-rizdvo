@@ -22,6 +22,7 @@ export class Sound {
 
     const unlock = () => {
       if (!this.synth.unlock()) return;
+      this.#loadPee();
       this.#applyVolume(0);
       this.#updateMusic();
     };
@@ -90,15 +91,22 @@ export class Sound {
     // Info page: Svarliuk's stream on the snow, with a hiss of melting snow.
     bus.on('peeStart', () => {
       this.pee?.forEach((l) => l.stop(0.05));
-      this.pee = [
-        s.loop({ vol: 0.22, freq: 2300, q: 0.9, wobble: 600, rate: 7 }),
-        s.loop({ vol: 0.1, freq: 650, q: 1.2, wobble: 150, rate: 3.3 }),
-        s.loop({ vol: 0.05, freq: 6500, type: 'highpass', wobble: 1500, rate: 11, fadeIn: 0.5 }),
-      ];
-      s.noise({ vol: 0.25, decay: 0.15, freq: 1800, q: 1 }); // first splash
+      // The team's own recording; until it has loaded, the synthesized trickle.
+      if (this.peeRec) {
+        this.pee = [s.loopBuffer(this.peeRec.buffer, { vol: 0.9, freq: 14000, fadeIn: 0.08, loopStart: this.peeRec.start, loopEnd: this.peeRec.end })];
+      } else {
+        const water = s.waterBuffer();
+        this.pee = [
+          s.loopBuffer(water, { vol: 0.42, freq: 5200 }),
+          s.loopBuffer(water, { vol: 0.18, freq: 2600, rate: 0.83 }),
+        ];
+      }
+      this.pee.push(s.loop({ vol: 0.02, freq: 7000, type: 'highpass', fadeIn: 0.6 }));
+      s.noise({ vol: 0.18, decay: 0.12, freq: 1400, q: 0.8 }); // first splash
     });
     bus.on('peeStop', () => {
-      this.pee?.forEach((l, i) => l.stop(i === 2 ? 0.8 : 0.18)); // the snow keeps hissing a moment
+      const last = this.pee ? this.pee.length - 1 : 0;
+      this.pee?.forEach((l, i) => l.stop(i === last ? 0.8 : 0.2)); // the snow keeps hissing a moment
       this.pee = null;
     });
     bus.on('stateChange', ({ to }) => {
@@ -107,6 +115,27 @@ export class Sound {
       this.#applyVolume();
       this.#updateMusic();
     });
+  }
+
+  /** Loads the stream recording (public/audio/pee.mp3) once. */
+  async #loadPee() {
+    if (this.peeLoading) return;
+    this.peeLoading = true;
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}audio/pee.mp3`);
+      if (!res.ok) return;
+      const buffer = await this.synth.ctx.decodeAudioData(await res.arrayBuffer());
+      // MP3 decoders add a few silent samples at both ends; loop only the sound,
+      // so the 10 s loop (already cross-faded at its seam) has no gap.
+      const d = buffer.getChannelData(0);
+      let a = 0;
+      let b = d.length - 1;
+      while (a < b && Math.abs(d[a]) < 1e-4) a++;
+      while (b > a && Math.abs(d[b]) < 1e-4) b--;
+      this.peeRec = { buffer, start: a / buffer.sampleRate, end: (b + 1) / buffer.sampleRate };
+    } catch {
+      // Keep the synthesized stream.
+    }
   }
 
   #pop() {
