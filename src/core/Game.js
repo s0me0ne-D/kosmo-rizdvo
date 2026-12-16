@@ -1,7 +1,9 @@
 import { Renderer } from '../render/Renderer.js';
 import { Camera } from '../render/Camera.js';
 import { Snow } from '../render/Snow.js';
-import { Sky } from '../render/Sky.js';
+import { SnowField } from '../render/SnowField.js';
+import { InfoScene } from '../render/InfoScene.js';
+import { InfoButtons } from '../ui/InfoButtons.js';
 import { Grid } from '../world/Grid.js';
 import { buildLevel } from '../world/LevelBuilder.js';
 import { PlayerView } from '../render/PlayerView.js';
@@ -41,6 +43,7 @@ export const STATES = {
   PAUSED: 'paused',
   ROUND_WIN: 'roundWin',
   GAME_OVER: 'gameOver',
+  INFO: 'info', // the how-to-play page; the game is paused
 };
 
 /**
@@ -73,10 +76,12 @@ export class Game {
     this.bus = bus;
     this.renderer = new Renderer(canvas);
     this.camera = new Camera();
-    this.sky = new Sky(this.renderer.scene, this.camera.dir);
+    this.snowField = new SnowField(this.renderer.scene);
     this.snow = new Snow(this.renderer.scene);
     this.overlay = new Overlay(ui);
     this.fps = import.meta.env.DEV ? new FpsCounter(ui) : null;
+    this.info = new InfoScene(this.renderer.scene, this.camera, canvas);
+    this.infoButtons = new InfoButtons(ui, { onOpen: () => this.openInfo(), onClose: () => this.closeInfo() });
 
     this.input = new Input();
     new Keyboard(this.input);
@@ -441,6 +446,17 @@ export class Game {
         },
         render: renderWorld,
       })
+      .add(STATES.INFO, {
+        enter: () => {
+          overlay.hide();
+          this.hud.visible = false;
+          this.infoButtons.mode = 'none';
+          this.info.open(Math.max(this.grid.worldWidth, this.grid.worldDepth), () => {
+            if (this.fsm.is(STATES.INFO)) this.infoButtons.mode = 'info';
+          });
+        },
+        render: renderWorld,
+      })
       .add(STATES.GAME_OVER, {
         enter: () => {
           this.gameOverAt = performance.now();
@@ -477,6 +493,11 @@ export class Game {
 
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      if (this.fsm.is(STATES.INFO)) {
+        if (e.code === 'Escape' || e.code === 'KeyI' || e.code === 'KeyP') this.closeInfo();
+        return;
+      }
+      if (e.code === 'KeyI' && this.openInfo()) return;
       if (startFromScreen()) return;
       if (e.code === 'Escape' || e.code === 'KeyP') this.togglePause();
       // DEV only: show where each Koliuchka is heading.
@@ -496,6 +517,10 @@ export class Game {
     });
 
     bus.on('score', ({ total }) => this.#checkExtraLife(total));
+    // The "i" button is there on the menu, in the game and on pause.
+    bus.on('stateChange', ({ to }) => {
+      if (to !== STATES.INFO) this.infoButtons.mode = [STATES.MENU, STATES.PLAYING, STATES.PAUSED].includes(to) ? 'game' : 'none';
+    });
 
     // Svarliuk's moments.
     bus.on('bossSpawn', () => {
@@ -529,6 +554,28 @@ export class Game {
     });
   }
 
+  /** Opens the how-to-play page (from the menu, the game or the pause). */
+  openInfo() {
+    if (this.info.isOpen || this.closingInfo) return false;
+    const from = this.fsm.name;
+    if (![STATES.MENU, STATES.PLAYING, STATES.PAUSED].includes(from)) return false;
+    this.infoReturn = from;
+    this.fsm.set(STATES.INFO);
+    return true;
+  }
+
+  /** Slides back from the how-to-play page and returns to where we were. */
+  closeInfo() {
+    if (!this.fsm.is(STATES.INFO) || !this.info.isOpen || this.camera.pan) return;
+    this.closingInfo = true;
+    this.infoButtons.mode = 'none';
+    this.info.close(() => {
+      this.closingInfo = false;
+      if (this.infoReturn !== STATES.MENU) this.hud.visible = true;
+      this.fsm.set(this.infoReturn);
+    });
+  }
+
   togglePause() {
     if (this.fsm.is(STATES.PLAYING)) this.fsm.set(STATES.PAUSED);
     else if (this.fsm.is(STATES.PAUSED)) this.fsm.set(STATES.PLAYING);
@@ -543,7 +590,9 @@ export class Game {
     // Ambient effects move even on menu and pause screens.
     this.snow.update(frameDt);
     this.camera.update(frameDt);
-    this.sky.update(frameDt);
+    this.info.update(frameDt);
+    // Falling snow goes along with the view when it slides to the info page.
+    this.snow.points.position.copy(this.camera.offset);
     this.fsm.render(alpha, frameDt);
     this.renderer.render(this.camera.camera);
     this.fps?.tick(frameDt);
@@ -554,7 +603,7 @@ export class Game {
     const h = window.innerHeight;
     this.renderer.resize(w, h);
     this.camera.resize(w, h);
-    this.sky.fit(this.camera.viewRadius, this.renderer.pixelRatio);
     this.snow.fit(this.camera.viewRadius, this.renderer.pixelRatio);
+    this.info.resize();
   }
 }

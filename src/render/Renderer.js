@@ -21,8 +21,8 @@ export class Renderer {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(BG_COLOR);
     // Fog is measured from the camera; Camera.js keeps the board at a fixed
-    // distance (CAMERA_DISTANCE = 30), so far edges fade softly into the night.
-    this.scene.fog = new THREE.Fog(BG_COLOR, 34, 60);
+    // distance (CAMERA_DISTANCE = 80), so far edges fade softly into the night.
+    this.scene.fog = new THREE.Fog(BG_COLOR, 84, 110);
 
     this.#addLights();
   }

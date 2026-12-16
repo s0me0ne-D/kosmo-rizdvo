@@ -29,8 +29,8 @@ export class Snow {
     // Snowing volume, centred on the board; resized by fit() to cover the view.
     this.area = 26;
     this.top = 14;
-    // The board floats in space, so flakes keep falling past its edges.
-    this.bottom = -10;
+    // Flakes land on the snow field around the square.
+    this.bottom = 0;
     this.positions = new Float32Array(COUNT * 3);
     this.speeds = new Float32Array(COUNT);
     this.phases = new Float32Array(COUNT);
@@ -68,7 +68,7 @@ export class Snow {
   fit(viewRadius, pixelRatio) {
     this.area = Math.max(26, viewRadius * 2.4);
     this.top = Math.max(14, viewRadius * 1.6);
-    this.bottom = -this.top;
+    this.bottom = 0; // flakes land on the snow field
     this.material.size = FLAKE_PX * pixelRatio;
   }
 

@@ -101,6 +101,10 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - Maze walls are rounded blocks of packed snow with joints between neighbours, so they read as continuous snow walls.
   - Gifts instead of baubles (`ITEM.GIFT`, tile `o`): wrapped boxes with a ribbon and bow. Collected gifts fly to a pile under the tree; the tree's little lights, glow and star brighten as the pile grows. Svarliuk steals gifts from the pile and carries one in his sack.
   - Follow-up (PR #20): inner maze blocks are little old-town houses (pastel facades, lit windows, snowy gable roofs along the row); the outer ring stays a snow wall. Calmer paving: low-contrast stones and an even dusting of snow, so it does not flicker.
+- [x] **Snow everywhere and the how-to-play page** (2026-12-16, PR #22, Denis's request)
+  - The whole ground around the square is snow (a large snow field), so there is no empty space on screen; snowflakes land on it.
+  - An "i" button (or the I key) pauses the game and slides the camera to the left, where the rules are written in the snow. "← До гри" (or Esc / I) slides back and resumes.
+  - On that page Svarliuk stands over the view: only his furry lime legs are seen at the screen edges, the camera is behind him. Clicking (or dragging) on the snow leaves a yellow mark there. A joke, no anatomy shown.
 
 ## Stage E. Mobile controls, sound, menus
 
