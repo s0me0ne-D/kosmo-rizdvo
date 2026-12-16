@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { CONFIG } from '../config.js';
+import { MeltSnow, MAX_DEPTH } from './MeltSnow.js';
+import { snowCanvas, TILE } from './SnowField.js';
 
 const PEE = 0xffd83a;
 const SPLASH_DROPS = 10;
-const MAX_STAINS = 400;
-const STAIN_EVERY = 0.06; // seconds between stain spots while the stream lands
+const SNOW_TOP = MAX_DEPTH + 0.02; // height of the info page's fresh snow layer
 const LEGS_TIME = 0.7; // seconds for the legs to step in or out
 
 /** The how-to-play text, written in the snow. */
@@ -95,25 +97,29 @@ function snowTextCanvas(w, h) {
   return c;
 }
 
-/** Soft, slightly uneven yellow spot for the stains in the snow. */
-function stainTexture() {
-  const size = 64;
+/**
+ * The info page's snow: the snow field's look (same tile and tint) with the
+ * rules pressed into it. `w` × `h` pixels for `worldW` world units across;
+ * `text` = the rules canvas, centred at (`tx`, `ty`) pixels.
+ */
+function infoSnowCanvas(w, h, worldW, text, tx, ty) {
   const c = document.createElement('canvas');
-  c.width = c.height = size;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext('2d');
-  for (let i = 0; i < 5; i++) {
-    const x = size / 2 + (Math.random() - 0.5) * 18;
-    const y = size / 2 + (Math.random() - 0.5) * 18;
-    const r = 12 + Math.random() * 12;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(232, 196, 40, 0.55)');
-    g.addColorStop(1, 'rgba(232, 196, 40, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  const tile = snowCanvas();
+  const pattern = ctx.createPattern(tile, 'repeat');
+  const scale = (w / worldW) * (TILE / tile.width);
+  pattern.setTransform(new DOMMatrix().scale(scale));
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, w, h);
+  // Same tint as the snow field's material.
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = `#${new THREE.Color(CONFIG.colors.snowShade).getHexString()}`;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(text, tx - text.width / 2, ty - text.height / 2);
+  return c;
 }
 
 /** Strand map for shell fur: each texel is one hair, its brightness = how long it is. */
@@ -245,17 +251,6 @@ export class InfoScene {
     this.legsT = 0; // 0 = legs up out of view, 1 = standing
     this.legsDir = 0;
 
-    // Stains left in the snow (a ring buffer of instances).
-    this.stains = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: stainTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
-      MAX_STAINS,
-    );
-    this.stains.count = 0;
-    this.stains.frustumCulled = false;
-    this.stainNext = 0;
-    this.scene.add(this.stains);
-
     // The stream: a thin tube along a curve (rebuilt each frame) and a few splash drops.
     const peeMat = new THREE.MeshStandardMaterial({ color: PEE, emissive: PEE, emissiveIntensity: 0.3, roughness: 0.15, transparent: true, opacity: 0.8 });
     this.tube = new THREE.Mesh(new THREE.BufferGeometry(), peeMat);
@@ -270,16 +265,20 @@ export class InfoScene {
       const st = this.stream;
       return this.#curve(st.tail + (st.front - st.tail) * t, out);
     };
-    this.stream = null; // { target, front, tail, active, stainTimer }
+    this.stream = null; // { target, front, tail, active }
 
     this.raycaster = new THREE.Raycaster();
-    this.ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this.ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SNOW_TOP);
     this.#bindPointer();
   }
 
   /** Builds the page for the current view; `boardSize` = the square's size in world units. */
   #build(boardSize) {
-    for (const o of [this.textMesh, this.legs]) if (o) this.group.remove(o);
+    for (const o of [this.snow?.mesh, this.snow?.steam, this.legs]) if (o) this.group.remove(o);
+    if (this.snow) {
+      this.snow.mesh.geometry.dispose();
+      this.snow.mesh.material.map.dispose();
+    }
     const c = this.cam.camera;
     const viewW = c.right - c.left;
     const viewH = c.top - c.bottom;
@@ -296,30 +295,42 @@ export class InfoScene {
         .addScaledVector(camRight, centerScreenX + sx)
         .addScaledVector(away, (centerScreenY + sy) / Math.sin(elev));
 
-    // The text: a flat sheet on the snow, stretched along the view so it reads straight.
+    // Soft snow that can melt, with the rules pressed into it. It covers more
+    // than the view and fades out at its edges into the snow field.
+    const yaw = Math.atan2(this.cam.dir.x, this.cam.dir.z);
+    this.dropSize = viewH * 0.006;
+    const patchW = viewW * 1.4;
+    const patchD = (viewH * 1.4) / Math.sin(elev);
+    const pxPerUnit = Math.min(2800 / patchW, 4096 / patchD);
+    const cw = Math.round(patchW * pxPerUnit);
+    const ch = Math.round(patchD * pxPerUnit);
+    // The text sheet, stretched along the view so it reads straight.
     const sheetW = viewW * (this.portrait ? 0.52 : 0.56);
-    const sheetH = viewH * 0.78;
-    const px = 1400;
-    const canvas = snowTextCanvas(px, Math.round((px * sheetH) / sheetW));
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    this.textMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(sheetW, sheetH / Math.sin(elev)),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, fog: false }),
-    );
+    const sheetD = (viewH * 0.78) / Math.sin(elev);
+    const text = snowTextCanvas(Math.round(sheetW * pxPerUnit), Math.round(sheetD * pxPerUnit * Math.sin(elev)));
+    // Text is drawn for the screen; stretch it along the ground.
+    const stretched = document.createElement('canvas');
+    stretched.width = text.width;
+    stretched.height = Math.round(sheetD * pxPerUnit);
+    stretched.getContext('2d').drawImage(text, 0, 0, stretched.width, stretched.height);
+    const textShift = ((viewH * 0.02) / Math.sin(elev)) * pxPerUnit;
+    const map = new THREE.CanvasTexture(infoSnowCanvas(cw, ch, patchW, stretched, cw / 2, ch / 2 - textShift));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    this.snow = new MeltSnow(patchW, patchD, map, { cellSize: viewH * 0.009 });
     // Lay it flat, then turn it so the top of the text points up the screen.
-    this.textMesh.rotation.order = 'YXZ';
-    this.textMesh.rotation.set(-Math.PI / 2, Math.atan2(this.cam.dir.x, this.cam.dir.z), 0);
-    this.textMesh.position.copy(toGround(0, viewH * 0.02)).setY(0.01);
-    this.group.add(this.textMesh);
+    this.snow.mesh.rotation.order = 'YXZ';
+    this.snow.mesh.rotation.set(-Math.PI / 2, yaw, 0);
+    // A fresh layer of snow on top of the field, thick enough to melt into.
+    this.snow.mesh.position.copy(toGround(0, 0)).setY(SNOW_TOP);
+    this.snow.mesh.updateMatrixWorld();
+    this.group.add(this.snow.mesh, this.snow.steam);
 
     // Svarliuk's legs at the screen edges, tall enough to leave the top of the screen.
     this.legs = new THREE.Group();
     const radius = viewW * 0.05;
     const footY = -viewH * 0.3;
     const height = (viewH * 1.0) / Math.cos(elev) + radius * 4;
-    const yaw = Math.atan2(this.cam.dir.x, this.cam.dir.z);
     this.legParts = [];
     for (const side of [-1, 1]) {
       const leg = makeLeg(radius, height);
@@ -336,7 +347,6 @@ export class InfoScene {
     // A vertical line shows as vertical on screen, shortened by cos(elevation).
     this.source = toGround(0, footY);
     this.source.y = (viewH * 0.5 - footY + viewH * 0.06) / Math.cos(elev);
-    this.dropSize = viewH * 0.006;
   }
 
   get portrait() {
@@ -396,7 +406,7 @@ export class InfoScene {
       const p = this.#groundPoint(e);
       if (!p) return;
       this.canvas.setPointerCapture?.(e.pointerId);
-      this.stream = { target: p, front: 0, tail: 0, active: true, stainTimer: 0 };
+      this.stream = { target: p, front: 0, tail: 0, active: true };
     });
     this.canvas.addEventListener('pointermove', (e) => {
       if (!this.stream?.active) return;
@@ -418,19 +428,6 @@ export class InfoScene {
     this.stream = null;
     this.drops.count = 0;
     this.tube.visible = false;
-  }
-
-  #addStain(p) {
-    const m = new THREE.Matrix4();
-    const size = this.dropSize * (10 + Math.random() * 10);
-    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI * 2);
-    const jitter = this.dropSize * 4;
-    const pos = new THREE.Vector3(p.x + (Math.random() - 0.5) * jitter, 0.012, p.z + (Math.random() - 0.5) * jitter);
-    m.compose(pos, q, new THREE.Vector3(size, 1, size));
-    this.stains.setMatrixAt(this.stainNext, m);
-    this.stainNext = (this.stainNext + 1) % MAX_STAINS;
-    this.stains.count = Math.min(this.stains.count + 1, MAX_STAINS);
-    this.stains.instanceMatrix.needsUpdate = true;
   }
 
   /** Point on the stream curve, u from 0 (source) to 1 (snow). */
@@ -464,6 +461,8 @@ export class InfoScene {
       });
     }
 
+    if (this.group.visible) this.snow?.update(dt);
+
     // Stream.
     const st = this.stream;
     if (!st) return;
@@ -473,13 +472,8 @@ export class InfoScene {
       st.front = Math.min(1, st.front + flow);
       st.tail = Math.min(1, st.tail + flow);
     }
-    if (st.front >= 1 && st.tail < 1) {
-      st.stainTimer -= dt;
-      if (st.stainTimer <= 0) {
-        this.#addStain(st.target);
-        st.stainTimer = STAIN_EVERY;
-      }
-    }
+    // Warm water melts the snow where it lands.
+    if (st.front >= 1 && st.tail < 1) this.snow.meltAt(st.target, dt * 1.1, this.dropSize * 5);
     if (st.tail >= 1) {
       this.#endStream();
       return;
@@ -500,7 +494,7 @@ export class InfoScene {
         const k = (this.time * 2.5 + i / SPLASH_DROPS) % 1;
         const a = i * 2.4 + Math.floor(this.time * 2.5 + i / SPLASH_DROPS) * 1.3;
         const d = this.dropSize * 10 * k;
-        p.set(st.target.x + Math.cos(a) * d, this.dropSize * 14 * k * (1 - k), st.target.z + Math.sin(a) * d);
+        p.set(st.target.x + Math.cos(a) * d, st.target.y + this.dropSize * 14 * k * (1 - k), st.target.z + Math.sin(a) * d);
         const sr = this.dropSize * 0.8 * (1 - k);
         m.compose(p, q, new THREE.Vector3(sr, sr, sr));
         this.drops.setMatrixAt(n++, m);

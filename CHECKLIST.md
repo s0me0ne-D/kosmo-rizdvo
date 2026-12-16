@@ -105,6 +105,8 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - The whole ground around the square is snow (a large snow field), so there is no empty space on screen; snowflakes land on it.
   - An "i" button (or the I key) pauses the game and slides the camera to the left, where the rules are written in the snow. "← До гри" (or Esc / I) slides back and resumes.
   - On that page Svarliuk stands over the view: only his fluffy lime legs (shell fur: separate hairs, darker roots, light tips) in red Christmas boots (white cuffs, a golden bell) are seen at the screen edges, the camera is behind him. Clicking (or dragging) on the snow leaves a yellow mark there. A joke, no anatomy shown.
+- [x] **Melting snow on the how-to-play page** (2026-12-16, PR #23, Denis's request)
+  - The page's snow is a fresh layer (a dense grid) that really melts: where the stream lands the snow sinks into a soft-edged hollow, turns wet yellow (darker at the bottom) and the hollow spreads unevenly; a little steam rises while it is warm. Replaces the flat yellow spots.
 
 ## Stage E. Mobile controls, sound, menus
 

@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 
 const SIZE = 400; // world units: far bigger than any view, so the snow reaches every edge
+export const TILE = 8; // world units covered by one snow texture tile
 
 /** Soft, slightly uneven snow surface with a few sparkles; tiles across the field. */
-function snowTexture() {
+/** The snow surface tile as a canvas (also used for the info page's snow). */
+export function snowCanvas() {
   const size = 256;
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -33,10 +35,14 @@ function snowTexture() {
   // Tiny sparkles.
   ctx.fillStyle = '#ffffff';
   for (let i = 0; i < 60; i++) ctx.fillRect(rand() * size, rand() * size, 1.5, 1.5);
-  const t = new THREE.CanvasTexture(c);
+  return c;
+}
+
+function snowTexture() {
+  const t = new THREE.CanvasTexture(snowCanvas());
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(SIZE / 8, SIZE / 8);
+  t.repeat.set(SIZE / TILE, SIZE / TILE);
   t.anisotropy = 4;
   return t;
 }
