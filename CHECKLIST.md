@@ -166,6 +166,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - "Рекорди": tabs "Світ" (Supabase) and "Мої" (this device); a spinning snowflake while loading; without a connection "Немає з’єднання, показуємо твої рекорди". This device's results are highlighted in the world table.
   - Offline: every result is always kept locally. If sending fails on the network, it waits in `pendingScores` (localStorage) and goes out on the `online` event or the next start. A run id that could not be had at the start is retried every 15 s during the game; a game played entirely offline stays on the device only (the server can't time it).
   - Errors: rate limit → "Зачекай кілька секунд"; supabase-js retries turned off so the offline message shows at once. The DEV console helper is gone.
+  - Fix (PR #41, Denis: the panel jumped and buttons flickered on a computer): the panel moves up for typing only on touch screens; hovering a button no longer steals focus from the name field; only one red button at a time ("Зберегти рекорд", then "Ще раз"); the status line isn't rebuilt on every key. Checked: typing a name changes nothing in the DOM besides the field; the HUD and menus don't rewrite the DOM per frame.
 
 ## Stage G. Visuals and levels
 

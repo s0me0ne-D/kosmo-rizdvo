@@ -163,8 +163,9 @@ export class Menu {
       if (this.#ready()) action();
     });
     // Hovering with the mouse moves the keyboard focus too, so there is one highlight.
+    // Never while the player is typing a name: the field would lose the text cursor.
     b.addEventListener('pointerenter', (e) => {
-      if (e.pointerType === 'mouse') b.focus({ preventScroll: true });
+      if (e.pointerType === 'mouse' && !isEditable(document.activeElement)) b.focus({ preventScroll: true });
     });
     return b;
   }
@@ -316,18 +317,19 @@ export class Menu {
     s.slot = el('div', 'menu-slot');
     s.slot.append(form, status, top);
 
-    // On phones the panel moves up while typing, so the keyboard doesn't cover the field.
-    input.addEventListener('focus', () => {
-      this.el.classList.add('typing');
-      if (this.h.touch) setTimeout(() => input.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
-    });
-    // Moving the panel back at once would shift a button away from under the finger
-    // that is tapping it (the field loses focus on touch-down, the click comes later).
-    input.addEventListener('blur', () =>
-      setTimeout(() => {
-        if (document.activeElement !== input) this.el.classList.remove('typing');
-      }, 400),
-    );
+    // On phones the panel moves up while typing, so the on-screen keyboard doesn't
+    // cover the field. Only there: on a computer the panel stays put (moving it under
+    // the mouse made it jump between the top and the middle).
+    if (this.h.touch) {
+      input.addEventListener('focus', () => this.el.classList.add('typing'));
+      // Moving the panel back at once would shift a button away from under the finger
+      // that is tapping it (the field loses focus on touch-down, the click comes later).
+      input.addEventListener('blur', () =>
+        setTimeout(() => {
+          if (document.activeElement !== input) this.el.classList.remove('typing');
+        }, 400),
+      );
+    }
     input.addEventListener('input', () => setStatus(status, ''));
 
     let busy = false;
@@ -348,6 +350,7 @@ export class Menu {
       if (res.ok) {
         rememberId(res.id);
         form.hidden = true;
+        again.classList.add('primary');
         this.#focus(0);
         setStatus(status, res.rank ? `Ти на ${res.rank} місці у світі!` : 'Рекорд збережено!', false, 'good');
         showTop(res);
@@ -357,6 +360,7 @@ export class Menu {
         setStatus(status, NAME_HINT, false, 'warn');
       } else {
         form.hidden = true;
+        again.classList.add('primary');
         this.#focus(0);
         setStatus(
           status,
@@ -388,13 +392,8 @@ export class Menu {
       }
     };
 
-    s.el.append(
-      score,
-      stats,
-      badge,
-      s.slot,
-      this.#list(this.#button('Ще раз', () => this.h.onRestart(), 'primary'), this.#button('В меню', () => this.h.onMenu())),
-    );
+    const again = this.#button('Ще раз', () => this.h.onRestart(), 'primary');
+    s.el.append(score, stats, badge, s.slot, this.#list(again, this.#button('В меню', () => this.h.onMenu())));
     s.fill = (data = {}) => {
       const { score: total = 0, round = 1, best = 0, isRecord = false } = data;
       s.data = { score: total, round };
@@ -407,6 +406,8 @@ export class Menu {
       input.disabled = save.disabled = false;
       const can = lb.enabled && total > 0;
       form.hidden = !can;
+      // One red button at a time: "Зберегти рекорд" while there is a name to save.
+      again.classList.toggle('primary', !can);
       input.value = can ? (Storage.get('playerName', '') || '') : '';
       setStatus(status, lb.enabled || total <= 0 ? '' : 'Рекорд збережено на цьому пристрої.');
       if (can && !this.h.touch) setTimeout(() => input.select(), 0);
@@ -444,6 +445,10 @@ function rememberId(id) {
 }
 
 function setStatus(node, text, loading = false, kind = '') {
+  // Nothing to change (e.g. every key typed clears an already empty status): don't touch the DOM.
+  const key = `${kind}|${loading}|${text}`;
+  if (node.dataset.state === key) return;
+  node.dataset.state = key;
   node.replaceChildren();
   node.className = `menu-status ${kind}`;
   if (loading) node.append(el('span', 'snow-spinner', '❄'));
