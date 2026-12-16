@@ -6,7 +6,7 @@ import { snowCanvas, TILE } from './SnowField.js';
 import { furShells } from './Fur.js';
 import { snowRulesCanvas } from './SnowWriting.js';
 
-const PEE = 0xffd83a;
+const PEE = 0xffeb7a; // light lemon
 const SPLASH_DROPS = 10;
 const SNOW_TOP = MAX_DEPTH + 0.02; // height of the info page's fresh snow layer
 const LEGS_TIME = 0.7; // seconds for the legs to step in or out
