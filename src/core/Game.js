@@ -118,7 +118,7 @@ export class Game {
       onResume: () => this.togglePause(),
       onRestart: () => this.restart(),
       onMenu: () => this.fsm.set(STATES.MENU),
-      onInfo: () => this.#leaveMenu(() => this.openInfo()),
+      onInfo: () => this.#menuToInfo(),
       isMuted: () => this.sound.muted,
       toggleMute: () => this.soundButton.toggle(this.sound),
       isDpad: this.touchControls ? () => this.touchControls.dpad : null,
@@ -653,6 +653,18 @@ export class Game {
       this.leavingMenu = false;
       if (this.fsm.is(STATES.MENU)) then();
     });
+  }
+
+  /**
+   * "Як грати" in the main menu: one continuous move from the circling view
+   * straight to the rules page. The fly-around winds down while the camera is
+   * already sliding over, instead of first returning to the game view.
+   */
+  #menuToInfo() {
+    if (!this.fsm.is(STATES.MENU) || this.leavingMenu) return;
+    this.menu.hide();
+    this.camera.stopOrbit();
+    this.openInfo();
   }
 
   /** "Заново" on pause and "Ще раз" after game over: a new game right away. */

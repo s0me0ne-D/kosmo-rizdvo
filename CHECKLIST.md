@@ -144,7 +144,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 - [x] Step 15. Menu, pause, game over (PR #36)
   - `src/ui/Menu.js`: main menu over the live board while the camera slowly circles it ("Грати", "Рекорди", "Як грати", "Налаштування"); "Грати" glides the view back and starts the game.
   - Records: local top 10 of this device (`src/systems/Records.js`, localStorage); the world table comes in step 17.
-  - "Як грати" opens the snow page with the rules (the one with Svarliuk's legs); "← До меню" brings the menu back (PR #37).
+  - "Як грати" opens the snow page with the rules (the one with Svarliuk's legs); "← До меню" brings the menu back (PR #37). Follow-up (PR #43, Denis): from the menu the camera goes straight to the rules page; the fly-around winds down during the slide instead of first returning to the game view.
   - Settings: sound on/off and, on touch screens, the D-pad; both stay in sync with the corner buttons.
   - Pause: "Продовжити", "Заново", "В меню". Game over: score, round, personal record or "Новий рекорд!", "Ще раз", "В меню", and an empty slot for the name field (step 17).
   - Screens cross-fade; arrows/WASD move the focus, Enter presses, Esc goes back (or resumes from pause); taps work everywhere.
