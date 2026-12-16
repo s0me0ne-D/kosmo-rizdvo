@@ -119,7 +119,13 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 ## Stage E. Mobile controls, sound, menus
 
-- [ ] Step 13. Phone controls
+- [x] Step 13. Phone controls (2026-12-16, PR #27)
+  - Swipes anywhere on the board (`input/Touch.js`, 30 px threshold): one swipe = one cell, like a key press; keeping the finger down after a swipe repeats steps like a held key; a new swipe can start without lifting the finger. Swipes count only while playing (the info page keeps its own finger controls).
+  - Optional D-pad at the bottom left (`input/Joystick.js`): tap = one cell, hold = repeat. Turned on and off by the ✥ button; the choice is kept in localStorage. Off by default.
+  - Round red "Вогонь" button at the bottom right, shown only while the launcher has rockets; pause button at the top left (`ui/TouchControls.js`). All buttons are at least 48 px.
+  - Everything touch-only appears only on `(pointer: coarse)` screens (`body.touch`); menu and pause texts say "Торкнись…" there.
+  - No scroll, pinch or double-tap zoom; short vibration on a star pickup and a longer one on losing a life (where the browser supports it).
+  - Portrait screens: the camera keeps the whole board between the HUD and the D-pad (`Camera.setInsets`); HUD and buttons respect the safe area.
 - [ ] Step 14. Sound and music
 - [ ] Step 15. Menu, pause, game over
 

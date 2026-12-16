@@ -29,6 +29,10 @@ export class Camera {
     this.offset = new THREE.Vector3();
     this.pan = null;
     this.aspect = window.innerWidth / window.innerHeight;
+    this.height = window.innerHeight;
+    // Screen pixels kept free of the board at the top and bottom
+    // (HUD, on-screen touch controls).
+    this.insets = { top: 0, bottom: 0 };
     this.#place();
   }
 
@@ -64,15 +68,22 @@ export class Camera {
     const cy = (minY + maxY) / 2;
     let halfW = ((maxX - minX) / 2) * PADDING;
     let halfH = ((maxY - minY) / 2) * PADDING;
-    // Grow whichever side is too short for the screen's aspect ratio.
-    if (halfW / halfH < this.aspect) halfW = halfH * this.aspect;
-    else halfH = halfW / this.aspect;
+    // The board has to fit into the screen minus the insets.
+    const { top, bottom } = this.insets;
+    const free = Math.max(0.4, (this.height - top - bottom) / this.height);
+    const aspect = this.aspect / free;
+    // Grow whichever side is too short for the free area's aspect ratio.
+    if (halfW / halfH < aspect) halfW = halfH * aspect;
+    else halfH = halfW / aspect;
+    // Back to the whole screen, with the board centred in the free area.
+    halfH /= free;
+    const shift = ((top - bottom) / 2) * ((2 * halfH) / this.height);
 
     const c = this.camera;
     c.left = cx - halfW;
     c.right = cx + halfW;
-    c.top = cy + halfH;
-    c.bottom = cy - halfH;
+    c.top = cy + shift + halfH;
+    c.bottom = cy + shift - halfH;
     c.updateProjectionMatrix();
   }
 
@@ -120,8 +131,15 @@ export class Camera {
     return Math.hypot(c.right - c.left, c.top - c.bottom) / 2;
   }
 
+  /** Keeps `top` / `bottom` screen pixels free of the board. */
+  setInsets(top, bottom) {
+    this.insets = { top, bottom };
+    this.fitToBoard(this.board.width, this.board.height);
+  }
+
   resize(width, height) {
     this.aspect = width / height;
+    this.height = height;
     this.fitToBoard(this.board.width, this.board.height);
   }
 }

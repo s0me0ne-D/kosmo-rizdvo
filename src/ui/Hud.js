@@ -23,6 +23,7 @@ export class Hud {
 
     const bar = document.createElement('div');
     bar.className = 'hud-bar';
+    this.bar = bar;
     this.lives = this.#pill(bar, 'Життя');
     this.round = this.#pill(bar, 'Раунд');
     this.score = this.#pill(bar, 'Очки');
