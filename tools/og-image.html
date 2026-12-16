@@ -1,0 +1,494 @@
+<!doctype html>
+<!--
+  Renders public/og-image.jpg (the link preview, 1200×630).
+  Run `npm run dev`, open /kosmo-rizdvo/tools/og-image.html at 1200×630 and take a screenshot.
+  Not part of the build (only index.html is an entry).
+-->
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&subset=cyrillic&display=block"
+      rel="stylesheet"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        font-family: Rubik, sans-serif;
+        background: #0a1030;
+      }
+      #sky {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(ellipse 560px 420px at 880px 300px, rgba(255, 170, 80, 0.22), transparent 70%),
+          radial-gradient(ellipse 900px 500px at 900px 720px, rgba(80, 120, 255, 0.22), transparent 70%),
+          linear-gradient(160deg, #161b5c 0%, #0a1030 55%, #050818 100%);
+      }
+      #bokeh,
+      #snow {
+        position: absolute;
+        inset: 0;
+      }
+      .b {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(2px);
+      }
+      .f {
+        position: absolute;
+        border-radius: 50%;
+        background: #fff;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+      }
+      .txt {
+        position: absolute;
+        left: 70px;
+        top: 0;
+        bottom: 0;
+        width: 560px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        color: #fff;
+      }
+      h1 {
+        margin: 0;
+        font-size: 96px;
+        line-height: 0.98;
+        font-weight: 800;
+        color: #ffc94a;
+        text-shadow:
+          0 0 34px rgba(255, 201, 74, 0.45),
+          0 4px 0 rgba(0, 0, 0, 0.25);
+      }
+      p {
+        margin: 24px 0 0;
+        font-size: 30px;
+        line-height: 1.3;
+        font-weight: 500;
+        color: #e6ecff;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      }
+      .url {
+        margin-top: 30px;
+        font-size: 22px;
+        color: #a9b8ee;
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="sky"></div>
+    <div id="bokeh"></div>
+    <canvas id="c"></canvas>
+    <div id="snow"></div>
+    <div class="txt">
+      <h1>Космо-<br />Різдво</h1>
+      <p>Сварлюк хоче вкрасти Різдво.<br />Поверни подарунки під ялинку!</p>
+      <div class="url">Безкоштовна гра в браузері</div>
+    </div>
+    <script type="module">
+      import * as THREE from 'three';
+      import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+      import { logoCanvas } from '/src/render/Astronaut.js';
+
+      let seed = 7;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+      // --- 2D backdrop: a garland of lights, soft bokeh and snow. ---
+      const cols = ['#ffcf5a', '#ff5b5b', '#7dff9a', '#6fb6ff', '#ffffff', '#ff9f43'];
+      const bk = document.getElementById('bokeh');
+      for (let i = 0; i < 26; i++) {
+        const x = 20 + i * 46;
+        const y = 40 + Math.sin((i / 25) * Math.PI) * 70 + (i % 2) * 6;
+        const c = cols[i % cols.length];
+        const r = 9 + (i % 3) * 2;
+        const d = document.createElement('div');
+        d.className = 'b';
+        Object.assign(d.style, { left: x - r + 'px', top: y - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px', background: c, boxShadow: `0 0 ${r * 2.5}px ${r}px ${c}88` });
+        bk.append(d);
+      }
+      for (let i = 0; i < 14; i++) {
+        const r = 14 + rnd() * 30;
+        const d = document.createElement('div');
+        d.className = 'b';
+        Object.assign(d.style, { left: 600 + rnd() * 600 + 'px', top: 150 + rnd() * 480 + 'px', width: 2 * r + 'px', height: 2 * r + 'px', background: cols[Math.floor(rnd() * cols.length)], opacity: 0.14 + rnd() * 0.12, filter: 'blur(6px)' });
+        bk.append(d);
+      }
+      const sn = document.getElementById('snow');
+      for (let i = 0; i < 110; i++) {
+        const r = 1 + rnd() * 3.2;
+        const d = document.createElement('div');
+        d.className = 'f';
+        Object.assign(d.style, { left: rnd() * 1200 + 'px', top: rnd() * 630 + 'px', width: 2 * r + 'px', height: 2 * r + 'px', opacity: 0.35 + rnd() * 0.55, filter: r > 3 ? 'blur(1.2px)' : 'none' });
+        sn.append(d);
+      }
+
+      // --- Renderer. ---
+      const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(2);
+      renderer.setSize(1200, 630);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+      const scene = new THREE.Scene();
+
+      const tex = (canvas) => {
+        const t = new THREE.CanvasTexture(canvas);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        return t;
+      };
+
+      // --- What the gold visor reflects: a snowy square at night with a lit tree,
+      // houses with warm windows and garlands. Rendered into a cube map. ---
+      const env = new THREE.Scene();
+      {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const g = c.getContext('2d');
+        const sky = g.createLinearGradient(0, 0, 0, 512);
+        sky.addColorStop(0, '#0b1240');
+        sky.addColorStop(0.42, '#3a3a8a');
+        sky.addColorStop(0.5, '#ffb35a');
+        sky.addColorStop(0.53, '#c9c3e6');
+        sky.addColorStop(0.65, '#4a4f78');
+        sky.addColorStop(1, '#1a1d36');
+        g.fillStyle = sky;
+        g.fillRect(0, 0, 1024, 512);
+        // houses on the horizon with warm windows
+        for (let x = 0; x < 1024; x += 34 + rnd() * 30) {
+          const w = 30 + rnd() * 40;
+          const h = 30 + rnd() * 50;
+          g.fillStyle = '#1b1838';
+          g.fillRect(x, 256 - h, w, h);
+          g.fillStyle = '#fff';
+          g.beginPath();
+          g.moveTo(x - 4, 256 - h);
+          g.lineTo(x + w / 2, 256 - h - 16);
+          g.lineTo(x + w + 4, 256 - h);
+          g.fill();
+          g.fillStyle = '#ffcf6a';
+          for (let i = 0; i < 3; i++) g.fillRect(x + 6 + i * (w / 3.2), 256 - h + 12, 6, 8);
+        }
+        // string lights across the sky
+        for (let k = 0; k < 3; k++)
+          for (let i = 0; i < 60; i++) {
+            const x = i * 17 + k * 5;
+            const y = 120 + k * 40 + Math.sin(i * 0.4 + k) * 18;
+            g.fillStyle = cols[(i + k) % cols.length];
+            g.beginPath();
+            g.arc(x, y, 3, 0, Math.PI * 2);
+            g.fill();
+          }
+        const t = tex(c);
+        t.mapping = THREE.EquirectangularReflectionMapping;
+        env.background = t;
+        // a big lit tree right behind the camera, so it shows in the visor
+        const tree = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4.5, 12), new THREE.MeshBasicMaterial({ color: 0x1f6b3a }));
+        tree.position.set(-1.5, 0.6, 6);
+        env.add(tree);
+        for (let i = 0; i < 40; i++) {
+          const a = rnd() * Math.PI * 2;
+          const y = rnd() * 4;
+          const r = 1.6 * (1 - y / 4.5) + 0.05;
+          const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[i % cols.length]).multiplyScalar(2) }));
+          m.position.set(-1.5 + Math.cos(a) * r, -1.6 + y, 6 + Math.sin(a) * r);
+          env.add(m);
+        }
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
+        star.position.set(-1.5, 3, 6);
+        env.add(star);
+      }
+      const cubeRT = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType });
+      const cubeCam = new THREE.CubeCamera(0.1, 100, cubeRT);
+      cubeCam.update(renderer, env);
+      const pm = new THREE.PMREMGenerator(renderer);
+      const envMap = pm.fromCubemap(cubeRT.texture).texture;
+      scene.environment = envMap;
+      scene.environmentIntensity = 0.55;
+
+      // --- Materials. ---
+      const fabricTex = (() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#eceef3';
+        g.fillRect(0, 0, 512, 512);
+        const img = g.getImageData(0, 0, 512, 512);
+        for (let i = 0; i < img.data.length; i += 4) {
+          const n = (Math.random() - 0.5) * 16;
+          img.data[i] += n;
+          img.data[i + 1] += n;
+          img.data[i + 2] += n;
+        }
+        g.putImageData(img, 0, 0);
+        // woven texture
+        g.globalAlpha = 0.08;
+        g.fillStyle = '#7a8196';
+        for (let y = 0; y < 512; y += 4) g.fillRect(0, y, 512, 1);
+        g.globalAlpha = 1;
+        const t = tex(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(3, 3);
+        return t;
+      })();
+      // Soft fabric wrinkles as a bump map.
+      const wrinkles = (() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#808080';
+        g.fillRect(0, 0, 512, 512);
+        g.filter = 'blur(6px)';
+        for (let i = 0; i < 70; i++) {
+          const x = rnd() * 512;
+          const y = rnd() * 512;
+          const len = 60 + rnd() * 160;
+          const a = (rnd() - 0.5) * 1.2 + Math.PI / 2;
+          g.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.45)';
+          g.lineWidth = 6 + rnd() * 10;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + (rnd() - 0.5) * 40, y + Math.sin(a) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len);
+          g.stroke();
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(2, 1);
+        return t;
+      })();
+      const suit = new THREE.MeshStandardMaterial({ color: 0xffffff, map: fabricTex, roughness: 0.82, bumpMap: wrinkles, bumpScale: 40 });
+      const shell = new THREE.MeshPhysicalMaterial({ color: 0xf6f7fa, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+      const greyM = new THREE.MeshStandardMaterial({ color: 0xa9b0c0, roughness: 0.45, metalness: 0.4 });
+      const darkM = new THREE.MeshStandardMaterial({ color: 0x23262f, roughness: 0.5, metalness: 0.3 });
+      const goldM = new THREE.MeshStandardMaterial({ color: 0xffc35a, roughness: 0.22, metalness: 1, envMapIntensity: 2.4 });
+      const visorM = new THREE.MeshPhysicalMaterial({ color: 0xffa83a, metalness: 1, roughness: 0.05, envMap: envMap, envMapIntensity: 2.6, clearcoat: 1, clearcoatRoughness: 0.02 });
+      const lensM = new THREE.MeshStandardMaterial({ color: 0xeaf6ff, emissive: 0xdff1ff, emissiveIntensity: 1.6 });
+
+      // --- Astronaut bust. The helmet has radius 1. ---
+      const astro = new THREE.Group();
+      scene.add(astro);
+      const head = new THREE.Group();
+      astro.add(head);
+
+      // Helmet shell, and the visor: a second sphere bulging out at the front.
+      head.add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), shell));
+      const d = 0.2;
+      const r2 = 0.95;
+      const z0 = (d * d + 1 - r2 * r2) / (2 * d); // plane where the two spheres meet
+      const rim = Math.sqrt(1 - z0 * z0);
+      const cap = Math.acos((z0 - d) / r2);
+      const visor = new THREE.Mesh(new THREE.SphereGeometry(r2, 96, 48, 0, Math.PI * 2, 0, cap), visorM);
+      visor.rotation.x = Math.PI / 2;
+      visor.position.z = d;
+      visor.scale.set(0.96, 0.86, 1);
+      head.add(visor);
+      // Visor frame: a white cover rim, a gold inner ring.
+      const frame = new THREE.Mesh(new THREE.TorusGeometry(rim, 0.085, 20, 96), shell);
+      frame.position.z = z0;
+      frame.scale.set(0.96, 0.86, 1);
+      head.add(frame);
+      const gring = new THREE.Mesh(new THREE.TorusGeometry(rim - 0.04, 0.03, 12, 96), goldM);
+      gring.position.z = z0 + 0.06;
+      gring.scale.set(0.96, 0.86, 1);
+      head.add(gring);
+      // Side modules with lamps.
+      for (const sx of [-1, 1]) {
+        const mod = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.42, 0.42, 4, 0.06), shell);
+        mod.position.set(sx * 1.0, 0.08, 0.05);
+        head.add(mod);
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 24), greyM);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(sx * 1.0, 0.2, 0.27);
+        head.add(ring);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 24), lensM);
+        lens.position.set(sx * 1.0, 0.2, 0.315);
+        head.add(lens);
+        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 16), darkM);
+        knob.rotation.z = Math.PI / 2;
+        knob.position.set(sx * 1.14, -0.05, 0.02);
+        head.add(knob);
+      }
+      // Top camera module.
+      const topMod = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.16, 0.3, 3, 0.04), greyM);
+      topMod.position.set(0.3, 0.98, 0.2);
+      topMod.rotation.z = -0.3;
+      head.add(topMod);
+      // Neck ring: gold and steel.
+      const neck = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.09, 20, 80), goldM);
+      neck.rotation.x = Math.PI / 2;
+      neck.position.y = -0.86;
+      astro.add(neck);
+      const neck2 = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.06, 16, 80), greyM);
+      neck2.rotation.x = Math.PI / 2;
+      neck2.position.y = -0.98;
+      astro.add(neck2);
+
+      // Upper body: a lathe "bell" from the neck ring out to the shoulders, flattened front to back.
+      const prof = [[0.8, -0.95], [1.1, -1.06], [1.5, -1.25], [1.85, -1.55], [2.08, -2.0], [2.18, -2.7], [2.15, -3.6], [2.05, -4.6]].map(([x, y]) => new THREE.Vector2(x, y));
+      const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 96), suit);
+      body.scale.set(1, 1, 0.62);
+      astro.add(body);
+      // Points on the body surface (lathe around Y, flattened in Z).
+      const rAt = (y) => {
+        for (let i = 1; i < prof.length; i++) {
+          const p0 = prof[i - 1];
+          const p1 = prof[i];
+          if (y <= p0.y && y >= p1.y) return p0.x + ((y - p0.y) / (p1.y - p0.y)) * (p1.x - p0.x);
+        }
+        return prof[prof.length - 1].x;
+      };
+      const surf = (phi, y, off = 0.04) => V((rAt(y) + off) * Math.sin(phi), y, (rAt(y) + off) * Math.cos(phi) * 0.62);
+      const strapM = new THREE.MeshStandardMaterial({ color: 0xd9dde6, map: fabricTex, roughness: 0.75 });
+      const tubeOn = (pts, r, mat) => {
+        const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, r, 12), mat);
+        astro.add(m);
+      };
+      for (const sx of [-1, 1]) {
+        // harness strap from the chest over the shoulder, with gold piping on its edge
+        const ys = [-4.4, -3.6, -2.8, -2.1, -1.6, -1.3];
+        const phis = [0.6, 0.62, 0.68, 0.8, 1.0, 1.35];
+        tubeOn(ys.map((y, i) => surf(sx * phis[i], y, 0.06)), 0.13, strapM);
+        tubeOn(ys.map((y, i) => surf(sx * (phis[i] - 0.09), y, 0.09)), 0.025, goldM);
+        // sleeve seam round the shoulder
+        const seam = [];
+        for (let k = 0; k <= 24; k++) {
+          const t = k / 24;
+          const y = -1.85 - Math.sin(t * Math.PI) * 0.0 - t * 2.4;
+          seam.push(surf(sx * (1.25 + t * 0.35), y, 0.03));
+        }
+        tubeOn(seam, 0.03, goldM);
+      }
+      // hose from the chest unit round to the back
+      tubeOn([surf(-0.35, -2.75, 0.15), surf(-0.8, -3.4, 0.2), surf(-1.3, -3.2, 0.18), surf(-1.8, -2.8, 0.12)], 0.09, greyM);
+      // Gold trim: piping round the collar and down the front.
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(1.17, 0.035, 10, 96), goldM);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = -1.1;
+      collar.scale.set(1, 0.62, 1);
+      astro.add(collar);
+      // Chest unit with our logo.
+      const chest = new THREE.Mesh(new RoundedBoxGeometry(1.15, 0.8, 0.3, 4, 0.08), new THREE.MeshStandardMaterial({ color: 0xdfe3ea, roughness: 0.6 }));
+      chest.position.set(-0.05, -2.5, 1.33);
+      chest.rotation.x = -0.08;
+      astro.add(chest);
+      const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshStandardMaterial({ map: tex(logoCanvas(256)), roughness: 0.5 }));
+      logo.position.set(0.23, -2.48, 1.49);
+      logo.rotation.x = -0.08;
+      astro.add(logo);
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.26), new THREE.MeshStandardMaterial({ color: 0x0d1a2a, emissive: 0x3ad1a0, emissiveIntensity: 0.25, roughness: 0.2 }));
+      screen.position.set(-0.33, -2.48, 1.49);
+      screen.rotation.x = -0.08;
+      astro.add(screen);
+      // Ukrainian flag patch on the left shoulder (seen on the right).
+      const flag = document.createElement('canvas');
+      flag.width = 120;
+      flag.height = 80;
+      const fg = flag.getContext('2d');
+      fg.fillStyle = '#0057b7';
+      fg.fillRect(0, 0, 120, 40);
+      fg.fillStyle = '#ffd700';
+      fg.fillRect(0, 40, 120, 40);
+      const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.28), new THREE.MeshStandardMaterial({ map: tex(flag), roughness: 0.7 }));
+      fp.position.copy(surf(1.35, -2.6, 0.06));
+      fp.rotation.set(0, 1.25, 0);
+      astro.add(fp);
+
+      // Santa hat, slanted on the helmet.
+      const red = new THREE.MeshStandardMaterial({ color: 0xc8182a, roughness: 0.9 });
+      const fur = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+      const hat = new THREE.Group();
+      hat.position.set(-0.06, 0.74, -0.1);
+      hat.scale.setScalar(0.78);
+      hat.rotation.set(-0.3, 0.3, 0.3);
+      head.add(hat);
+      {
+        const pts = [[0, 0], [0.04, 0.45], [0.2, 0.92], [0.55, 1.25], [1.0, 1.28], [1.3, 1.05]].map(([x, y]) => V(x, y, 0));
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const tube = new THREE.TubeGeometry(curve, 64, 1, 32, false);
+        const pos = tube.attributes.position;
+        const tmp = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          const t = Math.floor(i / 33) / 64;
+          const c = curve.getPointAt(Math.min(t, 1));
+          tmp.fromBufferAttribute(pos, i).sub(c);
+          tmp.setLength(0.72 * (1 - t) + 0.1 * t).add(c);
+          pos.setXYZ(i, tmp.x, tmp.y, tmp.z);
+        }
+        tube.computeVertexNormals();
+        hat.add(new THREE.Mesh(tube, red));
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.17, 20, 64), fur);
+        band.rotation.x = Math.PI / 2;
+        hat.add(band);
+        for (let i = 0; i < 40; i++) {
+          const a = (i / 40) * Math.PI * 2;
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), fur);
+          b.position.set(Math.cos(a) * 0.74 + (rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, Math.sin(a) * 0.74);
+          hat.add(b);
+        }
+        const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 3), fur);
+        pom.position.set(1.32, 0.98, 0);
+        hat.add(pom);
+      }
+
+      // Floating Christmas baubles around (in place of the reference's gold rocks).
+      const bauble = (x, y, z, r, color, facets = false) => {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshPhysicalMaterial({ color, metalness: 0.9, roughness: facets ? 0.18 : 0.08, envMapIntensity: 2, clearcoat: 1 });
+        g.add(new THREE.Mesh(facets ? new THREE.IcosahedronGeometry(r, 0) : new THREE.SphereGeometry(r, 48, 32), mat));
+        if (!facets) {
+          const capM = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.22, r * 0.25, r * 0.25, 16), goldM);
+          capM.position.y = r * 1.0;
+          g.add(capM);
+          const loop = new THREE.Mesh(new THREE.TorusGeometry(r * 0.1, r * 0.03, 8, 16), goldM);
+          loop.position.y = r * 1.18;
+          g.add(loop);
+        }
+        g.position.set(x, y, z);
+        g.rotation.set(rnd() - 0.5, rnd() * 3, (rnd() - 0.5) * 0.8);
+        scene.add(g);
+      };
+      bauble(-2.7, 0.6, 0.6, 0.34, 0xd11a2a);
+      bauble(2.6, 1.2, -0.5, 0.26, 0xffc35a);
+      bauble(2.8, -0.2, 0.9, 0.4, 0xffc35a, true);
+      bauble(3.0, -2.2, 1.2, 0.26, 0xffc35a, true);
+      bauble(3.1, 1.0, 1.4, 0.16, 0xd11a2a);
+      bauble(-2.2, 0.9, -1, 0.14, 0xffc35a, true);
+
+      // Lights.
+      scene.add(new THREE.HemisphereLight(0xb8c6ff, 0x1a1030, 0.2));
+      const key = new THREE.DirectionalLight(0xffd2a0, 2.4);
+      key.position.set(-3, 3, 4);
+      scene.add(key);
+      const rimL = new THREE.DirectionalLight(0x86a8ff, 4.5);
+      rimL.position.set(4, 2, -3);
+      scene.add(rimL);
+      const fill = new THREE.PointLight(0xffa64d, 3, 8);
+      fill.position.set(-1.5, -1, 3);
+      scene.add(fill);
+
+      head.rotation.set(0.08, -0.28, 0.04);
+
+      const cam = new THREE.PerspectiveCamera(30, 1200 / 630, 0.1, 100);
+      window.setView = (dx = -0.21, dy = -0.07, dist = 9.4, yaw = -0.42, pitch = 0.06, ty = -1.0) => {
+        cam.position.set(Math.sin(yaw) * dist, ty + Math.sin(pitch) * dist, Math.cos(yaw) * dist);
+        cam.lookAt(0, ty, 0);
+        cam.setViewOffset(1200, 630, dx * 1200, dy * 630, 1200, 630);
+        renderer.render(scene, cam);
+      };
+      setView();
+      window.ready = true;
+    </script>
+  </body>
+</html>
