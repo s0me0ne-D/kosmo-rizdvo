@@ -100,6 +100,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - The board is a market square of an old city under snow: paving stones dusted with snow (canvas texture), snow drifts all around it, four old street lamps.
   - Maze walls are rounded blocks of packed snow with joints between neighbours, so they read as continuous snow walls.
   - Gifts instead of baubles (`ITEM.GIFT`, tile `o`): wrapped boxes with a ribbon and bow. Collected gifts fly to a pile under the tree; the tree's little lights, glow and star brighten as the pile grows. Svarliuk steals gifts from the pile and carries one in his sack.
+  - Follow-up (PR #20): inner maze blocks are little old-town houses (pastel facades, lit windows, snowy gable roofs along the row); the outer ring stays a snow wall. Calmer paving: low-contrast stones and an even dusting of snow, so it does not flicker.
 
 ## Stage E. Mobile controls, sound, menus
 
