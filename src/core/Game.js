@@ -10,6 +10,8 @@ import { PlayerView } from '../render/PlayerView.js';
 import { Player } from '../entities/Player.js';
 import { Input } from '../input/Input.js';
 import { Keyboard } from '../input/Keyboard.js';
+import { Touch } from '../input/Touch.js';
+import { TouchControls, isTouchDevice } from '../ui/TouchControls.js';
 import { CONFIG } from '../config.js';
 import { Overlay } from '../ui/Overlay.js';
 import { Hud, POWER_INFO } from '../ui/Hud.js';
@@ -87,6 +89,20 @@ export class Game {
     new Keyboard(this.input);
     this.score = new Score(bus);
     this.hud = new Hud(ui, bus, () => this.rocketScreenPos());
+    // Phones and tablets: swipes on the canvas plus on-screen buttons.
+    this.touch = isTouchDevice();
+    document.body.classList.toggle('touch', this.touch);
+    if (this.touch) {
+      // No pinch or double-tap zoom (iOS Safari ignores user-scalable=no).
+      for (const type of ['gesturestart', 'dblclick']) {
+        document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+      }
+      new Touch(canvas, this.input, () => this.fsm.is(STATES.PLAYING));
+      this.touchControls = new TouchControls(ui, this.input, {
+        onPause: () => this.togglePause(),
+        onLayout: () => this.#fitCamera(),
+      });
+    }
     this.lives = CONFIG.player.startLives;
     this.nextLifeAt = CONFIG.player.extraLifeEvery;
     this.roundNumber = 1;
@@ -363,6 +379,7 @@ export class Game {
       this.playerView.render(this.player, alpha, frameDt);
       this.starView.render(frameDt);
       this.hud.setPower(this.powerUps.type, this.powerUps.remaining, this.powerUps.shots);
+      this.touchControls?.setShots(this.powerUps.shots);
       this.projectilesView.render(this.projectiles, alpha, frameDt);
       this.itemsView.render(frameDt);
       this.treeView.render(frameDt);
@@ -381,7 +398,7 @@ export class Game {
       .add(STATES.MENU, {
         enter: () => {
           this.worldVisible = false;
-          overlay.show('Космо-Різдво', 'Натисни будь-яку клавішу', { blink: true });
+          overlay.show('Космо-Різдво', this.touch ? 'Торкнись, щоб почати' : 'Натисни будь-яку клавішу', { blink: true });
         },
       })
       .add(STATES.PLAYING, {
@@ -427,7 +444,7 @@ export class Game {
         render: renderWorld,
       })
       .add(STATES.PAUSED, {
-        enter: () => overlay.show('Пауза', 'Натисни Esc або P, щоб продовжити'),
+        enter: () => overlay.show('Пауза', this.touch ? 'Торкнись, щоб продовжити' : 'Натисни Esc або P, щоб продовжити'),
         render: renderWorld,
       })
       .add(STATES.ROUND_WIN, {
@@ -520,6 +537,7 @@ export class Game {
     // The "i" button is there on the menu, in the game and on pause.
     bus.on('stateChange', ({ to }) => {
       if (to !== STATES.INFO) this.infoButtons.mode = [STATES.MENU, STATES.PLAYING, STATES.PAUSED].includes(to) ? 'game' : 'none';
+      if (this.touchControls) this.touchControls.active = to === STATES.PLAYING;
     });
 
     // Svarliuk's moments.
@@ -529,7 +547,11 @@ export class Game {
       this.hud.banner('Сварлюк йде по свято!', 2.5);
     });
     // Stars and power-ups.
-    bus.on('starPickup', () => this.score.add(CONFIG.score.star));
+    bus.on('starPickup', () => {
+      this.score.add(CONFIG.score.star);
+      vibrate(40);
+    });
+    bus.on('loseLife', () => vibrate([120, 60, 180]));
     bus.on('powerUp', ({ type }) => {
       this.knocks = 0;
       for (const e of this.actors) e.recovered = false;
@@ -598,12 +620,34 @@ export class Game {
     this.fps?.tick(frameDt);
   }
 
+  /**
+   * Portrait touch screens: keep the board clear of the HUD at the top and
+   * the D-pad at the bottom.
+   */
+  #fitCamera() {
+    if (!this.touch) return;
+    const portrait = window.innerHeight > window.innerWidth;
+    const top = portrait ? this.hud.bar.getBoundingClientRect().bottom + 8 : 0;
+    const bottom = portrait ? this.touchControls.bottomInset : 0;
+    this.camera.setInsets(top, bottom);
+  }
+
   onResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.resize(w, h);
     this.camera.resize(w, h);
+    this.#fitCamera();
     this.snow.fit(this.camera.viewRadius, this.renderer.pixelRatio);
     this.info.resize();
+  }
+}
+
+/** Short buzz on phones that support it (ignored everywhere else). */
+function vibrate(pattern) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // Some browsers throw when vibration is blocked.
   }
 }
