@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 
 /** Five-pointed star shape for ExtrudeGeometry. */
-function starShape(outer, inner) {
+export function starShape(outer, inner) {
   const shape = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
     const r = i % 2 ? inner : outer;

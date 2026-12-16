@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { giftColor } from './CollectiblesView.js';
 import { giftMesh } from './GiftModel.js';
 import { ITEM } from '../systems/Collectibles.js';
+import { starShape } from './StarView.js';
 
 const FLIGHT_TIME = 0.75; // seconds for a gift to fly to the tree
 const ARC_HEIGHT = 2.2; // how high the flight arc goes
@@ -42,11 +43,13 @@ export class TreeView {
     // Warm light and a star on top that grow with progress.
     this.light = new THREE.PointLight(0xffc94a, 0, 4, 1.5);
     this.light.position.set(0, 1.2, 0);
+    const starGeo = new THREE.ExtrudeGeometry(starShape(0.16, 0.07), { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 1 });
+    starGeo.center();
     this.star = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.12),
-      new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xffb300, emissiveIntensity: 0.1 }),
+      starGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xffb300, emissiveIntensity: 1 }),
     );
-    this.star.position.y = 1.9;
+    this.star.position.y = 1.95;
     this.tree?.add(this.light, this.star);
     if (this.cone) {
       this.cone.material.emissive = new THREE.Color(0x1f8a5b);
@@ -82,9 +85,8 @@ export class TreeView {
   /** Spot number i of n on the cone surface (local to the tree). */
   #onCone(i, n) {
     const h = 0.45 + ((i + 0.5) / n) * 1.15; // from the lower branches up
-    const coneBase = 0.3;
-    const coneH = 1.5;
-    const r = 0.45 * (1 - (h - coneBase) / coneH) + 0.03;
+    // Follow the outline of the branch tiers (see LevelBuilder).
+    const r = Math.max(0.6 * (1 - (h - 0.2) / 1.6), 0.05);
     const a = i * 2.39996; // golden angle spreads them evenly
     return new THREE.Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
   }
@@ -149,9 +151,9 @@ export class TreeView {
 
   #applyGlow() {
     const p = this.progress;
-    this.light.intensity = p * 6;
+    this.light.intensity = 1.5 + p * 5;
     if (this.cone) this.cone.material.emissiveIntensity = p * 0.6;
-    this.star.material.emissiveIntensity = 0.1 + p * 2.5;
+    this.star.material.emissiveIntensity = 1 + p * 2;
     for (const b of this.lights) b.material.emissiveIntensity = 0.4 + p * 1.6;
   }
 

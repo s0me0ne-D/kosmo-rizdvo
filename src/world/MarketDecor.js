@@ -127,8 +127,8 @@ export function marketStalls(grid, cells, rand) {
   const wall = new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: 0xffb050, emissiveIntensity: 1.1, roughness: 0.9 });
   const plain = new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: 0.9 });
   const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9 * s, 1, 0.84 * s), [wall, wall, plain, plain, wall, wall], n);
-  const eaves = new THREE.InstancedMesh(roofGeometry(1.06 * s, 1.08 * s, 0.36 * s), new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: 0.9 }), n);
-  const snow = new THREE.InstancedMesh(roofGeometry(1.04 * s, 1.0 * s, 0.36 * s), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 1 }), n);
+  const eaves = new THREE.InstancedMesh(roofGeometry(1.06 * s, 1.08 * s, 0.28 * s), new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: 0.9 }), n);
+  const snow = new THREE.InstancedMesh(roofGeometry(1.08 * s, 1.04 * s, 0.31 * s), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 1 }), n);
   const counter = new THREE.InstancedMesh(new THREE.BoxGeometry(0.78 * s, 0.1 * s, 0.16 * s), new THREE.MeshStandardMaterial({ color: 0x4a2e18, roughness: 0.9 }), n);
   const awningGeo = new THREE.PlaneGeometry(0.88 * s, 0.28 * s);
   awningGeo.rotateX(-Math.PI / 3); // slopes down and out from the wall
@@ -136,11 +136,17 @@ export function marketStalls(grid, cells, rand) {
     (color) => new THREE.InstancedMesh(awningGeo, new THREE.MeshStandardMaterial({ map: awningTexture(color), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 }), n),
   );
   const goods = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1 * s, 0.08 * s, 0.08 * s), new THREE.MeshStandardMaterial({ roughness: 0.5 }), n * 3);
+  // Little lanterns on posts at the front corners of every stall.
+  const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018 * s, 0.022 * s, 0.4 * s, 6), new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.8 }), n * 2);
   const bulbs = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.035 * s, 8, 6),
-    new THREE.MeshStandardMaterial({ color: 0xffd98a, emissive: 0xffc46b, emissiveIntensity: 2 }),
+    new THREE.BoxGeometry(0.07 * s, 0.09 * s, 0.07 * s),
+    new THREE.MeshStandardMaterial({ color: 0xffd98a, emissive: 0xffb44a, emissiveIntensity: 3 }),
     n * 2,
   );
+  // Brick chimneys with a cap of snow on some of the roofs.
+  const chimneys = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12 * s, 0.3 * s, 0.12 * s), new THREE.MeshStandardMaterial({ color: 0x6a5a58, roughness: 0.95 }), n);
+  const chimneyCaps = new THREE.InstancedMesh(new RoundedBoxGeometry(0.16 * s, 0.06 * s, 0.16 * s, 2, 0.02 * s), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 1 }), n);
+  chimneys.count = chimneyCaps.count = 0;
   const GOODS = [0xe8384f, 0xffc94a, 0x7ee081, 0x4fc3f7, 0xf06292, 0xffffff];
 
   const walls = new Set(cells.map((c) => `${c.x},${c.y}`));
@@ -153,7 +159,7 @@ export function marketStalls(grid, cells, rand) {
 
   cells.forEach((c, i) => {
     const p = grid.toWorld(c.x, c.y);
-    const h = (0.46 + rand() * 0.08) * s;
+    const h = (0.6 + rand() * 0.08) * s;
     m.compose(new THREE.Vector3(p.x, h / 2, p.z), q, new THREE.Vector3(1, h, 1));
     body.setMatrixAt(i, m);
 
@@ -163,8 +169,19 @@ export function marketStalls(grid, cells, rand) {
     const rq = vertical && !horizontal ? turn : q;
     m.compose(new THREE.Vector3(p.x, h, p.z), rq, one);
     eaves.setMatrixAt(i, m);
-    m.compose(new THREE.Vector3(p.x, h + 0.03 * s, p.z), rq, one);
+    m.compose(new THREE.Vector3(p.x, h + 0.04 * s, p.z), rq, one);
     snow.setMatrixAt(i, m);
+    if (rand() < 0.4) {
+      const off = 0.24 * s;
+      // On the slope that faces the camera, half way up.
+      const cx = rq === q ? p.x + off * 0.6 : p.x + off;
+      const cz = rq === q ? p.z + off : p.z - off * 0.6;
+      m.compose(new THREE.Vector3(cx, h + 0.22 * s, cz), q, one);
+      chimneys.setMatrixAt(chimneys.count, m);
+      m.compose(new THREE.Vector3(cx, h + 0.39 * s, cz), q, one);
+      chimneyCaps.setMatrixAt(chimneys.count++, m);
+      chimneyCaps.count = chimneys.count;
+    }
 
     // Front (+z, towards the camera): counter, goods, awning and two lights.
     const fz = p.z + 0.47 * s;
@@ -179,16 +196,20 @@ export function marketStalls(grid, cells, rand) {
     m.compose(new THREE.Vector3(p.x, h - 0.1 * s, p.z + 0.5 * s), q, one);
     a.setMatrixAt(a.count++, m);
     for (const side of [-1, 1]) {
-      m.compose(new THREE.Vector3(p.x + side * 0.4 * s, h - 0.22 * s, p.z + 0.55 * s), q, one);
+      const lx = p.x + side * 0.43 * s;
+      const lz = p.z + 0.5 * s;
+      m.compose(new THREE.Vector3(lx, 0.2 * s, lz), q, one);
+      posts.setMatrixAt(counts[0], m);
+      m.compose(new THREE.Vector3(lx, 0.44 * s, lz), q, one);
       bulbs.setMatrixAt(counts[0]++, m);
     }
   });
 
-  for (const mesh of [body, eaves, snow, counter, goods, ...awnings]) {
+  for (const mesh of [body, eaves, snow, counter, goods, posts, chimneys, chimneyCaps, ...awnings]) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   }
-  group.add(body, eaves, snow, counter, goods, bulbs, ...awnings);
+  group.add(body, eaves, snow, counter, goods, posts, bulbs, chimneys, chimneyCaps, ...awnings);
   return group;
 }
 

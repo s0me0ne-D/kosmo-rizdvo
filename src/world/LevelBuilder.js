@@ -155,7 +155,7 @@ export function buildLevel(grid) {
   paving.repeat.set(grid.width / 2, grid.height / 2);
   const square = new THREE.Mesh(
     new THREE.PlaneGeometry(grid.worldWidth, grid.worldDepth),
-    new THREE.MeshStandardMaterial({ map: paving, color: 0x9da1ae, roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({ map: paving, color: 0xaaa9b8, roughness: 0.85 }),
   );
   square.rotation.x = -Math.PI / 2;
   square.position.y = 0.002;
@@ -213,7 +213,7 @@ export function buildLevel(grid) {
     onWall(cx, cy, () => {
       const l = lantern(s);
       // A warm pool of light on the square around each lamp.
-      const glow = new THREE.PointLight(colors.lantern, 5, 4.2 * s, 1.3);
+      const glow = new THREE.PointLight(colors.lantern, 3, 4.2 * s, 1.3);
       glow.position.set(0, 1.35 * s, 0);
       l.add(glow);
       return l;
@@ -232,13 +232,22 @@ export function buildLevel(grid) {
       new THREE.MeshStandardMaterial({ color: colors.treeTrunk }),
     );
     trunk.position.y = 0.15 * s;
-    const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.45 * s, 1.5 * s, 12),
-      new THREE.MeshStandardMaterial({ color: colors.tree, roughness: 0.7 }),
-    );
+    // Main cone (TreeView hangs the garland on it) plus wider tiers of
+    // branches that share its material, so the whole tree glows together.
+    const needles = new THREE.MeshStandardMaterial({ color: colors.tree, roughness: 0.7, flatShading: true });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45 * s, 1.5 * s, 12), needles);
     cone.position.y = 0.3 * s + 0.75 * s;
-    for (const mesh of [trunk, cone]) mesh.castShadow = true;
     tree.add(trunk, cone);
+    for (const [r, h, y] of [[0.56, 0.6, 0.55], [0.46, 0.55, 0.92], [0.34, 0.5, 1.26], [0.22, 0.42, 1.56]]) {
+      const tier = new THREE.Mesh(new THREE.ConeGeometry(r * s, h * s, 12), needles);
+      tier.position.y = y * s;
+      const snowTip = new THREE.Mesh(new THREE.ConeGeometry(r * 0.5 * s, h * 0.28 * s, 12), new THREE.MeshStandardMaterial({ color: colors.snow, roughness: 1 }));
+      snowTip.position.y = (y + h * 0.36) * s;
+      tree.add(tier, snowTip);
+    }
+    tree.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
     tree.position.set(p.x, 0, p.z);
     tree.name = 'tree';
     group.add(tree);
