@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { makeAstronaut } from './Astronaut.js';
 
 const { colors } = CONFIG;
 
@@ -17,7 +18,7 @@ function angleDelta(a, b) {
 }
 
 /**
- * Placeholder rocket made of primitives. Reads the Player's state and shows it;
+ * Rocket with a cosmonaut riding it, made of primitives. Reads the Player's state and shows it;
  * never changes game logic.
  */
 export class PlayerView {
@@ -45,10 +46,11 @@ export class PlayerView {
       new THREE.SphereGeometry(0.08 * s, 12, 8),
       new THREE.MeshStandardMaterial({ color: 0x7fd3ff, emissive: 0x1a5a8a, roughness: 0.1 }),
     );
-    window_.position.set(0, 0.13 * s, 0.08 * s);
+    window_.position.set(0, 0.11 * s, 0.2 * s);
 
     const finGeo = new THREE.BoxGeometry(0.03 * s, 0.22 * s, 0.18 * s);
-    const fins = [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3].map((a) => {
+    // No fin points straight up, so the cosmonaut's back (and the logo) stays in view.
+    const fins = [Math.PI / 3, Math.PI, -Math.PI / 3].map((a) => {
       const fin = new THREE.Mesh(finGeo, red);
       const pivot = new THREE.Group();
       fin.position.y = 0.2 * s;
@@ -66,7 +68,11 @@ export class PlayerView {
     this.flame.position.z = -0.4 * s;
     this.flameZ = this.flame.position.z;
 
-    this.body.add(hull, nose, window_, ...fins, this.flame);
+    // The cosmonaut rides astride, with the team logo on his backpack.
+    this.astronaut = makeAstronaut(s);
+    this.astronaut.position.z = -0.02 * s;
+    this.astronaut.scale.setScalar(1.15);
+    this.body.add(hull, nose, window_, ...fins, this.flame, this.astronaut);
 
     // Magnet power-up: a soft golden ring around the rocket.
     this.magnetRing = new THREE.Mesh(
@@ -76,7 +82,7 @@ export class PlayerView {
     this.magnetRing.rotation.x = Math.PI / 2;
     this.magnetRing.visible = false;
     this.root.add(this.magnetRing);
-    // Launcher power-up: a small striped tube on top of the hull.
+    // Launcher power-up: a small striped tube along the right side of the hull.
     this.launcher = new THREE.Group();
     const tube = new THREE.Mesh(
       new THREE.CylinderGeometry(0.05 * s, 0.05 * s, 0.32 * s, 10),
@@ -89,7 +95,7 @@ export class PlayerView {
     );
     band.position.z = 0.08 * s;
     this.launcher.add(tube, band);
-    this.launcher.position.set(0, 0.2 * s, 0.02 * s);
+    this.launcher.position.set(0.21 * s, 0.02 * s, 0.04 * s);
     this.launcher.visible = false;
     this.body.add(this.launcher);
     this.power = null; // active power-up type, set by Game
@@ -149,6 +155,7 @@ export class PlayerView {
     this.flame.position.z = this.flameZ - (turbo ? 0.1 : 0);
     this.flame.material.color.setHex(turbo ? 0x6fd3ff : colors.rocketFlame);
 
+    this.astronaut.userData.animate(this.time, player.moving);
     this.launcher.visible = this.power === 'launcher';
     this.magnetRing.visible = this.power === 'magnet';
     if (this.magnetRing.visible) {
