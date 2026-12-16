@@ -37,6 +37,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 - [x] Camera: show the field with a side (not a corner) facing the player and make it fill more of the screen (Denis, 2026-12-15; done 2026-12-16, PR #28).
   - The camera looks straight up the level from ~55° above, so screen directions match the arrow keys; smaller margin; the board stays clear of the HUD on every screen.
   - Fewer and smaller falling snowflakes (900 instead of 2500, 4 px instead of 7 px).
+  - Follow-up (PR #29, Denis's 3D reference): a real perspective camera (42° field of view, 48° down) that fits the board tightly, so near walls look bigger and the far side recedes like a 3D game. The info page switches to an orthographic twin of the same scale once the camera arrives there, so its layout stays the same.
 
 ## Stage B. Player and collectibles
 

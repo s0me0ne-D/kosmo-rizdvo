@@ -131,7 +131,7 @@ export class InfoScene {
       this.snow.mesh.geometry.dispose();
       this.snow.mesh.material.map.dispose();
     }
-    const c = this.cam.camera;
+    const c = this.cam.ortho;
     const viewW = c.right - c.left;
     const viewH = c.top - c.bottom;
     const elev = Math.asin(this.cam.dir.y);
@@ -216,6 +216,8 @@ export class InfoScene {
     this.legsT = 0;
     this.legsDir = 0;
     this.cam.panTo(this.offset, 1.1, () => {
+      // The page is laid out for a flat (orthographic) view of the same scale.
+      this.cam.orthographic = true;
       this.legsDir = 1; // Svarliuk steps in once we are there
       done?.();
     });
@@ -230,6 +232,7 @@ export class InfoScene {
     this.legsDir = -1;
     this.canvas.classList.remove('info-mode');
     setTimeout(() => {
+      this.cam.orthographic = false;
       this.cam.panTo(new THREE.Vector3(), 1.0, () => {
         this.group.visible = false;
         done?.();
