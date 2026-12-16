@@ -5,7 +5,7 @@ import { DIR_VEC, OPPOSITE } from '../input/Input.js';
  * Player rocket on the grid. Pure logic, no three.js.
  *
  * Step movement: every key press moves the rocket exactly one cell, with a
- * smooth glide at CONFIG.player.speed. One press made during a glide is
+ * smooth glide at this.speed (set per round by Game, see playerSpeed()). One press made during a glide is
  * remembered and performed right after it. Pressing into a wall only turns
  * the rocket. Holding a key repeats steps (CONFIG.player.holdToRepeat).
  */

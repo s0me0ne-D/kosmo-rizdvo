@@ -48,6 +48,12 @@ export const STATES = {
  * Logic updates run only in the "playing" state; the scene (snow, sky)
  * keeps rendering in every state.
  */
+/** Rocket speed for a round: grows a little each round up to CONFIG.player.maxSpeed. */
+export function playerSpeed(round) {
+  const p = CONFIG.player;
+  return Math.min(p.speed + (round - 1) * p.speedPerRound, p.maxSpeed);
+}
+
 /** Koliuchka speed for a round: starts slow and grows up to CONFIG.enemies.maxSpeed. */
 export function enemySpeed(round) {
   const e = CONFIG.enemies;
@@ -279,7 +285,7 @@ export class Game {
   /** Apply the active power-up to the rocket and the enemies (every logic step). */
   #applyPowerUps() {
     const pu = this.powerUps;
-    this.player.speed = CONFIG.player.speed * (pu.is(POWER.TURBO) ? CONFIG.powerUps.turbo.speedFactor : 1);
+    this.player.speed = playerSpeed(this.roundNumber) * (pu.is(POWER.TURBO) ? CONFIG.powerUps.turbo.speedFactor : 1);
     const spirit = pu.is(POWER.SPIRIT);
     const ending = spirit && pu.active.time < CONFIG.powerUps.spirit.blinkTime;
     for (const e of this.actors) {
@@ -294,7 +300,7 @@ export class Game {
     if (!this.powerUps.shots) return;
     if (!p.moving && !p.canGo(p.facing)) return; // facing a wall: keep the shot
     this.powerUps.useShot();
-    const speed = CONFIG.player.speed * CONFIG.powerUps.launcher.speedFactor;
+    const speed = playerSpeed(this.roundNumber) * CONFIG.powerUps.launcher.speedFactor;
     this.projectiles.push(new Projectile(this.grid, p.pos, p.facing, speed));
     bus.emit('shoot', { dir: p.facing });
   }
