@@ -17,8 +17,8 @@ const CONTENT_HEIGHT = 1.2;
 
 /**
  * Perspective camera that always fits the whole board, on landscape and
- * portrait screens. While the how-to-play page is on screen an orthographic
- * twin (same direction, same scale at the point looked at) takes over.
+ * portrait screens. An orthographic twin (same direction, same scale at the
+ * point looked at) gives the info page its flat-view sizes.
  */
 export class Camera {
   constructor() {
@@ -43,15 +43,6 @@ export class Camera {
     // (HUD, on-screen touch controls).
     this.insets = { top: 0, bottom: 0 };
     this.#place();
-  }
-
-  /** Switches between the perspective view and its orthographic twin. */
-  set orthographic(on) {
-    this.camera = on ? this.ortho : this.persp;
-  }
-
-  get orthographic() {
-    return this.camera === this.ortho;
   }
 
   #place() {
@@ -118,6 +109,18 @@ export class Camera {
     o.top = halfH;
     o.bottom = -halfH;
     o.updateProjectionMatrix();
+  }
+
+  /** A copy of the perspective camera as it will be when looking at `offset`. */
+  viewFrom(offset) {
+    const c = this.persp.clone();
+    c.zoom = 1;
+    c.updateProjectionMatrix();
+    const look = this.target.clone().add(this.center).add(offset);
+    c.position.copy(look).addScaledVector(this.dir, this.distance);
+    c.lookAt(look);
+    c.updateMatrixWorld();
+    return c;
   }
 
   /** Short zoom-in and back (e.g. when the boss appears). */

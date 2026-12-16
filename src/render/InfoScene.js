@@ -137,15 +137,17 @@ export class InfoScene {
     const elev = Math.asin(this.cam.dir.y);
     this.offset = this.cam.leftOnGround.multiplyScalar(Math.max(boardSize * 1.6, viewW * 1.05));
 
-    // Where the view centre lands on the ground (the board centre may be off the screen centre).
-    const centerScreenY = (c.top + c.bottom) / 2;
-    const centerScreenX = (c.left + c.right) / 2;
-    const camRight = new THREE.Vector3(this.cam.dir.z, 0, -this.cam.dir.x).normalize();
-    const away = new THREE.Vector3(-this.cam.dir.x, 0, -this.cam.dir.z).normalize(); // up the screen
-    const toGround = (sx, sy) =>
-      this.offset.clone()
-        .addScaledVector(camRight, centerScreenX + sx)
-        .addScaledVector(away, (centerScreenY + sy) / Math.sin(elev));
+    // The page is seen through the tilted game camera: find where screen
+    // points land on the ground by casting rays from where the camera will be.
+    // (sx, sy) are offsets from the screen centre in units of the flat view.
+    const eye = this.cam.viewFrom(this.offset);
+    const ray = new THREE.Raycaster();
+    const toGround = (sx, sy, y = 0) => {
+      ray.setFromCamera(new THREE.Vector2(sx / (viewW / 2), sy / (viewH / 2)), eye);
+      const p = new THREE.Vector3();
+      ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), p);
+      return p;
+    };
 
     // Soft snow that can melt, with the rules pressed into it. It covers more
     // than the view and fades out at its edges into the snow field.
@@ -174,7 +176,7 @@ export class InfoScene {
     this.snow.mesh.rotation.order = 'YXZ';
     this.snow.mesh.rotation.set(-Math.PI / 2, yaw, 0);
     // A fresh layer of snow on top of the field, thick enough to melt into.
-    this.snow.mesh.position.copy(toGround(0, 0)).setY(SNOW_TOP);
+    this.snow.mesh.position.copy(toGround(0, viewH * 0.07)).setY(SNOW_TOP);
     this.snow.mesh.updateMatrixWorld();
     this.group.add(this.snow.mesh, this.snow.steam);
 
@@ -182,13 +184,18 @@ export class InfoScene {
     this.legs = new THREE.Group();
     const radius = viewW * 0.05;
     const footY = -viewH * 0.3;
-    const height = (viewH * 1.0) / Math.cos(elev) + radius * 4;
+    // Tall enough to leave the top of the screen, but below the camera.
+    const camHeight = eye.position.y;
+    const height = Math.min((viewH * 1.0) / Math.cos(elev) + radius * 4, camHeight * 0.92);
     this.legParts = [];
     for (const side of [-1, 1]) {
-      const leg = makeLeg(radius, height);
+      // Nearer the camera things look bigger, so the legs there are thinner.
+      const foot = toGround(side * (viewW / 2 - radius * (this.portrait ? 0.7 : 1.9)), footY);
+      const near = foot.distanceTo(eye.position) / this.cam.distance;
+      const leg = makeLeg(radius * near, height);
       leg.rotation.y = yaw - side * 0.45; // toes turned a little outwards, so the boots show
       // On narrow screens the legs stand half off the screen, to leave room for the rules.
-      leg.position.copy(toGround(side * (viewW / 2 - radius * (this.portrait ? 0.7 : 1.9)), footY));
+      leg.position.copy(foot);
       leg.userData.base = leg.position.clone();
       this.legs.add(leg);
       this.legParts.push(leg);
@@ -198,8 +205,9 @@ export class InfoScene {
 
     // The stream starts just above the top of the screen, between the legs.
     // A vertical line shows as vertical on screen, shortened by cos(elevation).
-    this.source = toGround(0, footY);
-    this.source.y = (viewH * 0.5 - footY + viewH * 0.06) / Math.cos(elev);
+    this.source = new THREE.Vector3();
+    ray.setFromCamera(new THREE.Vector2(0, 1.1), eye);
+    ray.ray.at(this.cam.distance * 0.45, this.source);
   }
 
   get portrait() {
@@ -216,8 +224,6 @@ export class InfoScene {
     this.legsT = 0;
     this.legsDir = 0;
     this.cam.panTo(this.offset, 1.1, () => {
-      // The page is laid out for a flat (orthographic) view of the same scale.
-      this.cam.orthographic = true;
       this.legsDir = 1; // Svarliuk steps in once we are there
       done?.();
     });
@@ -232,7 +238,6 @@ export class InfoScene {
     this.legsDir = -1;
     this.canvas.classList.remove('info-mode');
     setTimeout(() => {
-      this.cam.orthographic = false;
       this.cam.panTo(new THREE.Vector3(), 1.0, () => {
         this.group.visible = false;
         done?.();
