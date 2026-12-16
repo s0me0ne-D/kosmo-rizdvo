@@ -35,6 +35,7 @@ import { DebugTargets } from '../render/DebugTargets.js';
 import { ITEM } from '../systems/Collectibles.js';
 import { Menu } from '../ui/Menu.js';
 import { localRecords, addLocalRecord } from '../systems/Records.js';
+import { startRun } from '../net/Leaderboard.js';
 import * as THREE from 'three';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { Loop } from './Loop.js';
@@ -202,6 +203,7 @@ export class Game {
     this.nextLifeAt = CONFIG.player.extraLifeEvery;
     this.roundNumber = 1;
     this.playTime = 0; // seconds of real play (pauses and the info page excluded), for the leaderboard
+    this.run = null; // promise of the server run id (startRun), set when play begins
     this.hud.setLives(this.lives);
     this.startRound();
   }
@@ -437,6 +439,8 @@ export class Game {
           if (prev === STATES.MENU) this.newGame();
         },
         update: (dt) => {
+          // The first moment of play: the server notes the start (anti-cheat clock).
+          if (this.playTime === 0) this.run = startRun();
           this.playTime += dt;
           const cmd = this.input.consume();
           this.#applyPowerUps();
@@ -518,7 +522,7 @@ export class Game {
             if (this.fsm.is(STATES.GAME_OVER)) this.menu.show('gameover', { score, round, best: Math.max(best, score), isRecord });
           }, 700);
           const durationMs = Math.round(this.playTime * 1000);
-          this.lastResult = { score, round, durationMs };
+          this.lastResult = { score, round, durationMs, run: this.run };
           bus.emit('gameOver', { score, round, durationMs });
         },
         exit: () => {

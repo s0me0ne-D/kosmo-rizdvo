@@ -159,6 +159,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - The game counts play time without pauses or the info page (`Game.playTime`); `gameOver` now carries `durationMs`.
   - Keys come from `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (`.env.local`, git-ignored; `.env.example` tracked); `deploy.yml` passes them from repository variables. README explains the setup.
   - Temporary DEV helper in the console: `await lb.top()`, `await lb.submitLast('Name')` (removed in step 17).
+  - Security pass (Denis's request): one-time run ids (`start_run`) so the server checks the duration against its own clock; private `runs` table; new tables/functions in `public` get no API access by default; Content Security Policy in the production page; workflow actions pinned to SHAs and `npm ci --ignore-scripts`; `npm audit` clean; no secrets in git history.
 - [ ] Step 17. Name entry, top 10 and offline mode
 
 ## Stage G. Visuals and levels
