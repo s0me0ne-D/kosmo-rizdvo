@@ -151,7 +151,14 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 ## Stage F. Supabase leaderboard
 
-- [ ] Step 16. Database and leaderboard client
+- [x] Step 16. Database and leaderboard client (2026-12-16)
+  - Supabase project `kosmo-rizdvo` (EU). `supabase/schema.sql` is applied there and can be re-run safely.
+  - Table `scores` (name 2–16, score, round_reached with no upper bound, duration_ms up to 3 h, session_id, created_at). RLS on; the public can only read `id, name, score, round_reached, duration_ms, created_at` (never `session_id`); direct insert/update/delete are rejected.
+  - `submit_score(name, score, round, duration_ms, session_id)` (security definer, fixed `search_path`) is the only way in. It trims the name and allows only Ukrainian/Latin letters, digits, space, `_`, `-` and the apostrophe. Anti-cheat caps from the current balance: at most 500 points/s plus 2000 per reached round, a new round no faster than every 8 s, one result per 30 s per session and 120 a minute overall. Returns `{id, rank}`. Step 21 must raise the caps for cycles.
+  - `src/net/Leaderboard.js`: `fetchTop10()` (most points first, earlier wins a tie) and `submit({name, score, round, durationMs})`; supabase-js loads lazily; 5 s timeout; every failure becomes a short error code (`offline`, `timeout`, `rate_limited`, …) and never breaks the game; session id (`crypto.randomUUID`) in localStorage. Without keys it stays offline.
+  - The game counts play time without pauses or the info page (`Game.playTime`); `gameOver` now carries `durationMs`.
+  - Keys come from `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (`.env.local`, git-ignored; `.env.example` tracked); `deploy.yml` passes them from repository variables. README explains the setup.
+  - Temporary DEV helper in the console: `await lb.top()`, `await lb.submitLast('Name')` (removed in step 17).
 - [ ] Step 17. Name entry, top 10 and offline mode
 
 ## Stage G. Visuals and levels
