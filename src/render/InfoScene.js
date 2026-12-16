@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-const FUR = 0x9be22d; // Svarliuk's lime fur (same as BossView)
-const FUR_DARK = 0x7cc21f;
 const PEE = 0xffd83a;
 const SPLASH_DROPS = 10;
 const MAX_STAINS = 400;
@@ -118,53 +116,101 @@ function stainTexture() {
   return t;
 }
 
-/** Shaggy lime leg with a big furry foot, `height` tall, standing at the origin, toes towards -z. */
+/** Strand map for shell fur: each texel is one hair, its brightness = how long it is. */
+let strandTex = null;
+function strandTexture() {
+  if (strandTex) return strandTex;
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 7000; i++) {
+    const v = Math.floor(80 + Math.random() * 175);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(Math.floor(Math.random() * size), Math.floor(Math.random() * size), 1, 1);
+  }
+  strandTex = new THREE.CanvasTexture(c);
+  strandTex.wrapS = strandTex.wrapT = THREE.RepeatWrapping;
+  strandTex.magFilter = THREE.LinearFilter;
+  strandTex.minFilter = THREE.LinearFilter;
+  strandTex.generateMipmaps = false;
+  return strandTex;
+}
+
+/**
+ * Shell fur: copies of `geometry` pushed out along the normals, each one
+ * keeping only the hairs that are long enough (alphaTest on a strand map).
+ * Roots are dark, tips light, and the hairs droop a little.
+ */
+function furShells(geometry, { layers = 22, length, root, tip, repeat, droop = 0.3 }) {
+  const g = new THREE.Group();
+  const base = strandTexture();
+  const rootC = new THREE.Color(root);
+  const tipC = new THREE.Color(tip);
+  const pos = geometry.attributes.position;
+  const nor = geometry.attributes.normal;
+  for (let i = 1; i <= layers; i++) {
+    const h = i / layers;
+    const shell = geometry.clone();
+    const p = shell.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      p.setXYZ(
+        k,
+        pos.getX(k) + nor.getX(k) * length * h,
+        pos.getY(k) + nor.getY(k) * length * h - droop * length * h * h,
+        pos.getZ(k) + nor.getZ(k) * length * h,
+      );
+    }
+    const map = base.clone();
+    map.repeat.set(repeat[0], repeat[1]);
+    const mat = new THREE.MeshStandardMaterial({
+      color: rootC.clone().lerp(tipC, Math.pow(h, 0.8)),
+      // A little self-light keeps the fur bright and juicy under the cold night light.
+      emissive: rootC.clone().lerp(tipC, h),
+      emissiveIntensity: 0.18 + h * 0.12,
+      alphaMap: map,
+      alphaTest: 0.3 + h * 0.68,
+      roughness: 0.95,
+      side: THREE.DoubleSide,
+    });
+    g.add(new THREE.Mesh(shell, mat));
+  }
+  return g;
+}
+
+/** Shaggy lime leg in a red Christmas boot, `height` tall, standing at the origin, toes towards -z. */
 function makeLeg(radius, height) {
   const g = new THREE.Group();
-  const fur = new THREE.MeshStandardMaterial({ color: FUR, roughness: 0.9, flatShading: true });
-  const dark = new THREE.MeshStandardMaterial({ color: FUR_DARK, roughness: 0.9, flatShading: true });
-
-  const geo = new THREE.CylinderGeometry(radius * 0.9, radius * 1.1, height, 12, 24, true);
+  const geo = new THREE.CylinderGeometry(radius * 0.85, radius * 1.0, height, 24, 40, true);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    const k = 1 + (Math.sin(v.y * 9 / radius + Math.atan2(v.z, v.x) * 5) * 0.06 + (Math.random() - 0.5) * 0.12);
+    const k = 1 + Math.sin(v.y * 3 / radius + Math.atan2(v.z, v.x) * 3) * 0.05;
     pos.setXYZ(i, v.x * k, v.y, v.z * k);
   }
   geo.computeVertexNormals();
-  const shin = new THREE.Mesh(geo, fur);
+  // Solid core in the root colour, with long fluffy fur around it.
+  const shin = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x86c41c, emissive: 0x86c41c, emissiveIntensity: 0.15, roughness: 1 }));
+  shin.add(furShells(geo, { length: radius * 0.5, root: 0x8ccc1e, tip: 0xf0ff8a, repeat: [4, 22], droop: 0.6 }));
   shin.position.y = height / 2 + radius * 4; // starts inside the boot
   g.add(shin);
-
-  // Shaggy fur: soft clumps hanging all over the leg, in two shades.
-  const CLUMPS = 160;
-  const clump = new THREE.IcosahedronGeometry(radius * 0.42, 0);
-  const shades = [fur, dark].map((mat) => new THREE.InstancedMesh(clump, mat, CLUMPS / 2));
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const e = new THREE.Euler();
-  for (let i = 0; i < CLUMPS; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const y = radius * 5.6 + Math.random() * (height - radius * 4.7);
-    q.setFromEuler(e.set(Math.random() * 0.6, -a, 0.35));
-    const sc = 0.7 + Math.random() * 0.6;
-    m.compose(new THREE.Vector3(Math.cos(a) * radius * 0.95, y, Math.sin(a) * radius * 0.95), q, new THREE.Vector3(sc, sc * 1.8, sc));
-    shades[i % 2].setMatrixAt(Math.floor(i / 2), m);
-  }
-  g.add(...shades);
 
   // A red Christmas boot: shaft, toe pointing away from the camera, black
   // sole, a fluffy white cuff and a little golden bell.
   const red = new THREE.MeshStandardMaterial({ color: 0xc8202e, roughness: 0.55 });
-  const white = new THREE.MeshStandardMaterial({ color: 0xf8f8f4, roughness: 1, flatShading: true });
+  const white = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 1 });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.15, radius * 1.2, radius * 4.4, 16), red);
   shaft.position.y = radius * 2.4;
   const toe = new THREE.Mesh(new RoundedBoxGeometry(radius * 2.3, radius * 1.3, radius * 3.6, 4, radius * 0.6), red);
   toe.position.set(0, radius * 0.8, -radius * 1.1);
   const sole = new THREE.Mesh(new RoundedBoxGeometry(radius * 2.45, radius * 0.35, radius * 3.8, 2, radius * 0.15), new THREE.MeshStandardMaterial({ color: 0x1d1a1a, roughness: 0.8 }));
   sole.position.set(0, radius * 0.18, -radius * 1.1);
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.2, radius * 0.45, 8, 20), white);
+  const cuffGeo = new THREE.TorusGeometry(radius * 1.2, radius * 0.38, 12, 32);
+  const cuff = new THREE.Mesh(cuffGeo, white);
+  cuff.add(furShells(cuffGeo, { layers: 16, length: radius * 0.3, root: 0xe2e2dc, tip: 0xffffff, repeat: [14, 3], droop: 0 }));
   cuff.rotation.x = Math.PI / 2;
   cuff.position.y = radius * 4.6;
   const bell = new THREE.Mesh(
