@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 
-// Isometric-style view: 45° around the vertical axis, ~45° down from horizontal.
-const AZIMUTH = Math.PI / 4;
-const ELEVATION = Math.PI / 4;
+// The board faces the player with its near edge (not a corner): the camera
+// looks straight "up" the level, tilted ~55° down from horizontal.
+const AZIMUTH = 0;
+const ELEVATION = (55 * Math.PI) / 180;
 // Far enough that tall things near the bottom of the view (Svarliuk's legs on
 // the info page) never cross the near plane; orthographic, so the size is the same.
 export const CAMERA_DISTANCE = 80;
 // Empty margin around the board, as a fraction of the visible size.
-const PADDING = 1.12;
+const PADDING = 1.03;
 // Height above the ground that must stay in frame (trees, characters).
 const CONTENT_HEIGHT = 2;
 
 /**
- * Orthographic camera at an isometric angle that always fits the whole board,
+ * Orthographic camera tilted down at the board that always fits all of it,
  * both on landscape and portrait screens.
  */
 export class Camera {

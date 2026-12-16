@@ -621,14 +621,13 @@ export class Game {
   }
 
   /**
-   * Portrait touch screens: keep the board clear of the HUD at the top and
-   * the D-pad at the bottom.
+   * Keeps the board clear of the HUD at the top and, on portrait touch
+   * screens, of the D-pad at the bottom.
    */
   #fitCamera() {
-    if (!this.touch) return;
     const portrait = window.innerHeight > window.innerWidth;
-    const top = portrait ? this.hud.bar.getBoundingClientRect().bottom + 8 : 0;
-    const bottom = portrait ? this.touchControls.bottomInset : 0;
+    const top = this.hud.bar.getBoundingClientRect().bottom + 4;
+    const bottom = this.touch && portrait ? this.touchControls.bottomInset : 0;
     this.camera.setInsets(top, bottom);
   }
 

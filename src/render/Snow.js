@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-const COUNT = 2500;
-const FLAKE_PX = 7;
+const COUNT = 900;
+const FLAKE_PX = 4;
 
 /** Soft round sprite drawn once on a canvas. */
 function makeFlakeTexture() {
@@ -46,7 +46,7 @@ export class Snow {
       map: makeFlakeTexture(),
       transparent: true,
       depthWrite: false,
-      opacity: 0.9,
+      opacity: 0.8,
       fog: false,
     });
     this.points = new THREE.Points(geo, this.material);

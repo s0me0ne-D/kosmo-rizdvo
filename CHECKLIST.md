@@ -34,7 +34,9 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 ## Pending tweaks
 
-- [ ] Camera: show the field with a side (not a corner) facing the player and make it fill more of the screen (Denis, 2026-12-15).
+- [x] Camera: show the field with a side (not a corner) facing the player and make it fill more of the screen (Denis, 2026-12-15; done 2026-12-16, PR #28).
+  - The camera looks straight up the level from ~55° above, so screen directions match the arrow keys; smaller margin; the board stays clear of the HUD on every screen.
+  - Fewer and smaller falling snowflakes (900 instead of 2500, 4 px instead of 7 px).
 
 ## Stage B. Player and collectibles
 
