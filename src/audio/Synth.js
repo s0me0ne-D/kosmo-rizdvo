@@ -193,13 +193,15 @@ export class Synth {
   }
 
   /** Plays a looping buffer through a filter; returns { stop(fade) }. */
-  loopBuffer(buffer, { vol = 0.3, freq = 6000, type = 'lowpass', fadeIn = 0.05, rate = 1, out } = {}) {
+  loopBuffer(buffer, { vol = 0.3, freq = 6000, type = 'lowpass', fadeIn = 0.05, rate = 1, loopStart = 0, loopEnd = 0, out } = {}) {
     if (!this.ctx) return { stop() {} };
     const c = this.ctx;
     const t = c.currentTime;
     const src = c.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
+    src.loopStart = loopStart;
+    src.loopEnd = loopEnd;
     src.playbackRate.value = rate;
     const f = c.createBiquadFilter();
     f.type = type;
@@ -208,7 +210,9 @@ export class Synth {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + fadeIn);
     src.connect(f).connect(g).connect(out ?? this.sfx);
-    src.start(t, Math.random() * buffer.duration);
+    const from = loopStart || 0;
+    const to = loopEnd || buffer.duration;
+    src.start(t, from + Math.random() * (to - from));
     return {
       stop: (fade = 0.15) => {
         const now = c.currentTime;

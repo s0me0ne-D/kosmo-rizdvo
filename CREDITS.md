@@ -15,7 +15,7 @@ Only CC0 or CC-BY licensed assets are used. Every asset is listed here.
 
 ## Sound and music
 
-There are no audio files: every sound effect and both music tracks are synthesized in the browser with the Web Audio API (`src/audio/`).
+Every sound effect and both music tracks are synthesized in the browser with the Web Audio API (`src/audio/`). The one recording is `public/audio/pee.mp3` (the info-page stream), recorded and provided by the team (Denis Zdybel).
 
 | Music | Author | License | Used for |
 | ----- | ------ | ------- | -------- |
