@@ -1,7 +1,8 @@
 # Kosmo-Rizdvo (Космо-Різдво)
 
-An isometric browser game for a Christmas hackathon: an astronaut on a rocket collects candies and
-baubles, returns ornaments to the Christmas tree, and escapes the boss Svarliuk and his Koliuchky minions.
+An isometric browser game for a Christmas hackathon: on a snowy old-town market square, an astronaut on a
+rocket collects candies and gifts, piles the gifts under the Christmas tree, and escapes the boss Svarliuk
+and his Koliuchky minions.
 The game is endless: it ends only when you run out of lives.
 
 Stack: Vite + vanilla JS + three.js.

@@ -94,6 +94,13 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
   - DEV key B removed; DEV key L gives the launcher right away.
   - Speed tuning (PR #18, Denis: everything too fast): rocket 4.8 cells/s in round 1 (+0.1 per round, max 5.6; was a flat 6); Koliuchky 2.3 cells/s (+0.15 per round, max 3.6; was 2.6 → 3.8). Enemies go from ~48% to ~64% of the rocket's speed, like the gradual per-level ramp of classic maze-chase games.
 
+## Design update
+
+- [x] **Snowy old-town square** (2026-12-16, PR #19, Denis's request)
+  - The board is a market square of an old city under snow: paving stones dusted with snow (canvas texture), snow drifts all around it, four old street lamps.
+  - Maze walls are rounded blocks of packed snow with joints between neighbours, so they read as continuous snow walls.
+  - Gifts instead of baubles (`ITEM.GIFT`, tile `o`): wrapped boxes with a ribbon and bow. Collected gifts fly to a pile under the tree; the tree's little lights, glow and star brighten as the pile grows. Svarliuk steals gifts from the pile and carries one in his sack.
+
 ## Stage E. Mobile controls, sound, menus
 
 - [ ] Step 13. Phone controls

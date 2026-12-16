@@ -4,8 +4,8 @@ import { ITEM } from '../systems/Collectibles.js';
 import { bfsDistances } from '../systems/AI.js';
 
 export const BOSS_MODE = Object.freeze({
-  STEAL: 'steal', // heading to the tree to take a bauble
-  FLEE: 'flee', // carrying a bauble to the edge of the map
+  STEAL: 'steal', // heading to the tree to take a gift
+  FLEE: 'flee', // carrying a gift to the edge of the map
   CHASE: 'chase', // hunting the player until the next theft
 });
 
@@ -18,9 +18,9 @@ export function bossHealth(cycle = 1) {
 /**
  * Svarliuk, the boss. Pure logic, no three.js.
  * Slower than the Koliuchky, but dashes now and then. He walks to the tree,
- * steals one bauble, carries it to the edge of the map and drops it there,
+ * steals one gift, carries it to the edge of the map and drops it there,
  * then hunts the player for a while and goes stealing again.
- * A hit stuns him; a stolen bauble then goes back to the tree.
+ * A hit stuns him; a stolen gift then goes back to the tree.
  *
  * Events: bossSpawn, bossSteal(item), bossDrop(item), bossReturn({item, x, y}),
  * bossHit({health, max}), bossDefeated.
@@ -58,10 +58,10 @@ export class Boss extends Enemy {
     this.goal = null;
   }
 
-  /** Back to the nest (after catching the player); a carried bauble returns to the tree. */
+  /** Back to the nest (after catching the player); a carried gift returns to the tree. */
   reset(delay = this.startDelay) {
     // Also called from Enemy's constructor, before the boss fields exist.
-    if (this.carrying) this.returnBauble();
+    if (this.carrying) this.returnGift();
     super.reset(delay);
     if (this.treeCells) this.resetState();
   }
@@ -78,7 +78,7 @@ export class Boss extends Enemy {
   hit() {
     if (this.inNest || this.defeated) return false;
     this.health = Math.max(0, this.health - 1);
-    this.returnBauble();
+    this.returnGift();
     this.stun = CONFIG.boss.stunTime;
     this.mode = BOSS_MODE.CHASE;
     this.cooldown = CONFIG.boss.stealCooldown;
@@ -92,16 +92,16 @@ export class Boss extends Enemy {
   }
 
   /** @private */
-  returnBauble() {
+  returnGift() {
     if (!this.carrying) return;
     const item = this.carrying;
     this.carrying = null;
     this.bus?.emit('bossReturn', { item, x: this.x, y: this.y });
   }
 
-  /** Baubles hanging on the tree (collected, not carried away). */
-  #treeBaubles(items) {
-    return items.list.filter((i) => i.type === ITEM.BAUBLE && i.taken && i !== this.carrying);
+  /** Gifts hanging on the tree (collected, not carried away). */
+  #treeGifts(items) {
+    return items.list.filter((i) => i.type === ITEM.GIFT && i.taken && i !== this.carrying);
   }
 
   #nearest(cells) {
@@ -110,7 +110,7 @@ export class Boss extends Enemy {
     return cells.reduce((best, c) => (dist[c.y][c.x] < dist[best.y][best.x] ? c : best), cells[0]);
   }
 
-  /** A free edge cell far from the tree and the player, where the bauble will drop. */
+  /** A free edge cell far from the tree and the player, where the gift will drop. */
   #dropCell(ctx) {
     const { items, player } = ctx;
     const tree = this.treeCells[0] ?? { x: this.x, y: this.y };
@@ -136,7 +136,7 @@ export class Boss extends Enemy {
   onCell(ctx) {
     const here = (c) => c && c.x === this.x && c.y === this.y;
     if (this.mode === BOSS_MODE.STEAL && here(this.goal)) {
-      const onTree = this.#treeBaubles(ctx.items);
+      const onTree = this.#treeGifts(ctx.items);
       const drop = onTree.length ? this.#dropCell(ctx) : null;
       if (!drop) {
         // Nothing to steal yet: hunt the player and try again later.
