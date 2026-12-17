@@ -19,11 +19,13 @@ const CONTENT_HEIGHT = 1.2;
 const ORBIT_SPEED = 0.12; // radians per second
 const ORBIT_ZOOM = 0.22;
 // Boards bigger than the view: the camera follows the rocket once it gets
-// closer than this many world units to the edge of the screen…
-const FOLLOW_MARGIN = 3.2;
+// into this share of the free screen area next to any of its edges. Measured
+// on the screen, not on the ground: far up the tilted view a cell is small,
+// so a margin in cells would let the rocket get right up to the top edge.
+const FOLLOW_MARGIN = 0.3;
 // Sideways it may show this much snow beyond the board's edge.
 const FOLLOW_EDGE = 1.2;
-const FOLLOW_SPEED = 3.5; // how quickly it catches up (1/s)
+const FOLLOW_SPEED = 5; // how quickly it catches up (1/s)
 
 /**
  * Perspective camera that always fits the whole board, on landscape and
@@ -189,15 +191,15 @@ export class Camera {
     const yBottom = -1 + (2 * this.insets.bottom) / this.height;
     const yMid = (yTop + yBottom) / 2;
     const mid = this.#groundAt(yMid);
-    const far = this.#groundAt(yTop) - mid; // ground visible above the middle of the free area
-    const near = mid - this.#groundAt(yBottom); // …and below it
+    const freeH = yTop - yBottom;
+    // Ground from the middle of the free area to where the edge zones start, up and down the screen.
+    const dzFar = Math.max(0.5, this.#groundAt(yTop - freeH * FOLLOW_MARGIN) - mid);
+    const dzNear = Math.max(0.5, mid - this.#groundAt(yBottom + freeH * FOLLOW_MARGIN));
     // Half the visible width, at the nearest (narrowest) row of the free area.
     const halfW = this.distance * tanHalf * this.aspect * 0.9;
 
     const g = this.followGoal;
-    const dzX = Math.max(0.5, halfW - FOLLOW_MARGIN);
-    const dzFar = Math.max(0.5, far - FOLLOW_MARGIN);
-    const dzNear = Math.max(0.5, near - FOLLOW_MARGIN);
+    const dzX = Math.max(0.5, halfW * (1 - 2 * FOLLOW_MARGIN));
     if (pos.x - g.x > dzX) g.x = pos.x - dzX;
     if (g.x - pos.x > dzX) g.x = pos.x + dzX;
     if (g.z - pos.z > dzFar) g.z = pos.z + dzFar; // rocket far up the screen
