@@ -259,7 +259,7 @@ export class InfoScene {
     this.isOpen = false;
     this.#stopStream(true);
     this.legsDir = -1;
-    this.canvas.classList.remove('info-mode');
+    this.canvas.classList.remove('info-mode', 'secret-hover');
     setTimeout(() => {
       this.cam.panTo(new THREE.Vector3(), 1.0, () => {
         this.group.visible = false;
@@ -294,8 +294,10 @@ export class InfoScene {
       this.stream = { target: p, front: 0, tail: 0, active: true };
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.stream?.active) return;
       const p = this.#groundPoint(e);
+      // A hand over the uncovered gift: it can be taken.
+      this.canvas.classList.toggle('secret-hover', !this.stream?.active && !!p && this.#overSecret(e, p));
+      if (!this.stream?.active) return;
       if (p) this.stream.target.copy(p);
     });
     const up = () => this.#stopStream(false);
@@ -305,17 +307,23 @@ export class InfoScene {
 
   /** A tap on the uncovered gift takes it (instead of starting the stream). */
   #takeSecret(e, p) {
+    if (!this.#overSecret(e, p)) return false;
+    this.secret.taken = 0.001;
+    this.canvas.classList.remove('secret-hover');
+    bus.emit('secretGift');
+    return true;
+  }
+
+  /** Is the pointer on the uncovered (takeable) gift? */
+  #overSecret(e, p) {
     const s = this.secret;
-    if (!s?.revealed || s.taken) return false;
+    if (!this.isOpen || !s?.revealed || s.taken) return false;
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.cam.camera);
     const hit = this.raycaster.intersectObject(s.mesh, true).length > 0;
     const near = Math.hypot(p.x - s.at.x, p.z - s.at.z) < SECRET_SIZE * 1.6;
-    if (!hit && !near) return false;
-    s.taken = 0.001;
-    bus.emit('secretGift');
-    return true;
+    return hit || near;
   }
 
   #updateSecret(dt) {
