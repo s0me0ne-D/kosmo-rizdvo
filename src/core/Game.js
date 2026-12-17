@@ -21,7 +21,7 @@ import { Collectibles } from '../systems/Collectibles.js';
 import { Score } from '../systems/Score.js';
 import { CollectiblesView } from '../render/CollectiblesView.js';
 import { TreeView } from '../render/TreeView.js';
-import { EnemyView } from '../render/EnemyView.js';
+import { EnemyView, SCARF } from '../render/EnemyView.js';
 import { Enemy } from '../entities/Enemy.js';
 import { Boss, bossHealth } from '../entities/Boss.js';
 import { BossView } from '../render/BossView.js';
@@ -42,6 +42,18 @@ import { Loop } from './Loop.js';
 import { StateMachine } from './StateMachine.js';
 import { bus } from './EventBus.js';
 import level1 from '../world/levels/level1.txt?raw';
+import arena13 from '../world/levels/arena13.txt?raw';
+import arena15 from '../world/levels/arena15.txt?raw';
+import arena17 from '../world/levels/arena17.txt?raw';
+import { EnemyArrows } from '../ui/EnemyArrows.js';
+
+// The square grows every CONFIG.growth.everyRounds rounds; the last one stays.
+const MAPS = [level1, arena13, arena15, arena17];
+
+/** Which of MAPS a round is played on. */
+export function mapIndex(round) {
+  return Math.min(Math.floor((round - 1) / CONFIG.growth.everyRounds), MAPS.length - 1);
+}
 
 export const STATES = {
   MENU: 'menu',
@@ -76,8 +88,10 @@ function isEditable(node) {
 /** Offset (in cells) of a waiting Koliuchka inside the nest: 1, 2 side by side, 3-4 in a 2×2 block. */
 function nestSlotOffset(slot, count) {
   const gap = 0.44;
-  const x = count === 1 ? 0 : ((slot % 2) - 0.5) * gap;
-  const z = count <= 2 ? 0 : (Math.floor(slot / 2) - 0.5) * gap;
+  const cols = count <= 1 ? 1 : count <= 4 ? 2 : 3;
+  const rows = Math.ceil(count / cols);
+  const x = ((slot % cols) - (cols - 1) / 2) * gap * (cols > 2 ? 0.8 : 1);
+  const z = (Math.floor(slot / cols) - (rows - 1) / 2) * gap;
   return { x, z };
 }
 
@@ -138,7 +152,10 @@ export class Game {
     this.roundNumber = 1;
     this.knocks = 0; // enemies knocked during the current Festive spirit
 
-    this.loadLevel(level1);
+    // The view is always fitted to the first (smallest) square; bigger ones scroll.
+    this.viewGrid = new Grid(level1);
+    this.arrows = new EnemyArrows(ui);
+    this.loadLevel(0);
 
     this.fsm = new StateMachine(bus);
     this.#addStates();
@@ -154,13 +171,16 @@ export class Game {
     this.onResize();
   }
 
-  loadLevel(text) {
+  /** Builds map MAPS[index] (the square, rocket, items, enemies…). */
+  loadLevel(index) {
+    this.mapIndex = index;
     if (this.level) this.renderer.scene.remove(this.level);
-    this.grid = new Grid(text);
+    this.grid = new Grid(MAPS[index]);
     this.level = buildLevel(this.grid);
     this.renderer.scene.add(this.level);
     this.renderer.fitShadow(Math.max(this.grid.worldWidth, this.grid.worldDepth));
-    this.camera.fitToBoard(this.grid.worldWidth, this.grid.worldDepth);
+    this.camera.fitToBoard(this.viewGrid.worldWidth, this.viewGrid.worldDepth);
+    this.camera.setArea(this.grid.worldWidth, this.grid.worldDepth);
 
     if (this.playerView) this.renderer.scene.remove(this.playerView.root);
     this.startCell = this.grid.find(CONFIG.tiles.PLAYER) ?? { x: 1, y: 1 };
@@ -222,8 +242,11 @@ export class Game {
 
   /** Reset the map for the current round number (score and lives stay). */
   startRound() {
+    const index = mapIndex(this.roundNumber);
+    if (index !== this.mapIndex) this.loadLevel(index);
     this.player.reset(this.startCell);
     this.playerView.snap(this.player);
+    this.camera.track(this.playerView.root.position, 0, true);
     this.items.reset();
     this.itemsView.build();
     this.treeView.reset(this.items.count(ITEM.GIFT));
@@ -240,7 +263,8 @@ export class Game {
   #spawnEnemies(round) {
     for (const v of this.enemyViews ?? []) v.dispose(this.renderer.scene);
     const counts = CONFIG.enemies.countByRound;
-    const count = counts[Math.min(round, counts.length) - 1];
+    const extra = this.mapIndex >= CONFIG.growth.extraEnemiesFrom ? 1 : 0; // a bigger square needs more of them
+    const count = counts[Math.min(round, counts.length) - 1] + extra;
     const speed = enemySpeed(round);
     this.enemies = Array.from({ length: count }, (_, i) => {
       const type = SPAWN_ORDER[i % SPAWN_ORDER.length];
@@ -584,6 +608,11 @@ export class Game {
       if (import.meta.env.DEV && e.code === 'KeyG') this.debugTargets?.toggle();
       // DEV only: the launcher right away.
       if (import.meta.env.DEV && e.code === 'KeyL' && this.fsm.is(STATES.PLAYING)) this.powerUps.activate(POWER.LAUNCHER);
+      // DEV only: jump to the next bigger square.
+      if (import.meta.env.DEV && e.code === 'KeyN' && this.fsm.is(STATES.PLAYING)) {
+        this.roundNumber += CONFIG.growth.everyRounds;
+        this.startRound();
+      }
       // DEV only: a star appears right away.
       if (import.meta.env.DEV && e.code === 'KeyX' && this.fsm.is(STATES.PLAYING) && !this.powerUps.star) this.powerUps.timer = 0;
     });
@@ -704,10 +733,28 @@ export class Game {
     this.camera.update(frameDt);
     this.info.update(frameDt);
     // Falling snow goes along with the view when it slides to the info page.
-    this.snow.points.position.copy(this.camera.offset);
     this.fsm.render(alpha, frameDt);
+    // On a square bigger than the view, the camera follows the rocket.
+    const following = this.fsm.is(STATES.PLAYING) || this.fsm.is(STATES.ROUND_WIN);
+    if (following) this.camera.track(this.playerView.root.position, frameDt);
+    this.snow.points.position.copy(this.camera.offset).add(this.camera.follow);
+    // Arrows at the screen edge to Koliuchky and Svarliuk out of view.
+    this.arrows.update(following ? this.#arrowTargets() : [], this.camera.camera, this.camera.insets);
     this.renderer.render(this.camera.camera);
     this.fps?.tick(frameDt);
+  }
+
+  /** Enemies the arrows point to: out of the nest and not knocked out. */
+  #arrowTargets() {
+    const out = [];
+    this.enemies.forEach((e, i) => {
+      if (e.harmless) return;
+      out.push({ pos: this.enemyViews[i].root.position, color: e.frightened ? '#5b8cff' : SCARF[e.type], boss: false });
+    });
+    if (this.boss && this.bossView && !this.boss.harmless) {
+      out.push({ pos: this.bossView.root.position, color: this.boss.frightened ? '#5b8cff' : '#9bdc3c', boss: true });
+    }
+    return out;
   }
 
   /**

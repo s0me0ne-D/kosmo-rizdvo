@@ -18,6 +18,12 @@ const CONTENT_HEIGHT = 1.2;
 // corners stay in frame when the board is seen diagonally.
 const ORBIT_SPEED = 0.12; // radians per second
 const ORBIT_ZOOM = 0.22;
+// Boards bigger than the view: the camera follows the rocket once it gets
+// closer than this many world units to the edge of the screen…
+const FOLLOW_MARGIN = 3.2;
+// Sideways it may show this much snow beyond the board's edge.
+const FOLLOW_EDGE = 1.2;
+const FOLLOW_SPEED = 3.5; // how quickly it catches up (1/s)
 
 /**
  * Perspective camera that always fits the whole board, on landscape and
@@ -48,6 +54,11 @@ export class Camera {
     this.insets = { top: 0, bottom: 0 };
     // Menu fly-around: angle around the board and how much of it is applied (0..1).
     this.orbit = { on: false, angle: 0, blend: 0, done: null };
+    // Following the rocket on a board bigger than the view: where the view is
+    // centred (on the ground) and where it is heading.
+    this.follow = new THREE.Vector3();
+    this.followGoal = new THREE.Vector3();
+    this.area = { width: 11, height: 11 }; // the whole board (the view may show less)
     this.#place();
   }
 
@@ -58,7 +69,7 @@ export class Camera {
     const d = this.dir;
     const dir = new THREE.Vector3(d.x * c + d.z * s, d.y, -d.x * s + d.z * c);
     // While circling, look at the middle of the board rather than the fitted point.
-    const look = this.target.clone().addScaledVector(this.center, 1 - blend).add(this.offset);
+    const look = this.target.clone().addScaledVector(this.center, 1 - blend).addScaledVector(this.follow, 1 - blend).add(this.offset);
     this.persp.position.copy(look).addScaledVector(dir, this.distance * (1 + ORBIT_ZOOM * blend));
     this.persp.lookAt(look);
     this.persp.updateMatrixWorld();
@@ -87,7 +98,9 @@ export class Camera {
     const v = new THREE.Vector3();
     const saved = this.offset.clone();
     const orbit = { ...this.orbit };
+    const follow = this.follow.clone();
     this.offset.set(0, 0, 0);
+    this.follow.set(0, 0, 0);
     this.orbit.angle = 0;
     this.orbit.blend = 0;
     for (let pass = 0; pass < 8; pass++) {
@@ -114,6 +127,7 @@ export class Camera {
       this.distance *= scale;
     }
     this.offset.copy(saved);
+    this.follow.copy(follow);
     Object.assign(this.orbit, orbit);
     this.#place();
 
@@ -132,11 +146,74 @@ export class Camera {
     const c = this.persp.clone();
     c.zoom = 1;
     c.updateProjectionMatrix();
-    const look = this.target.clone().add(this.center).add(offset);
+    const look = this.target.clone().add(this.center).add(this.follow).add(offset);
     c.position.copy(look).addScaledVector(this.dir, this.distance);
     c.lookAt(look);
     c.updateMatrixWorld();
     return c;
+  }
+
+  /** The whole board, when it is bigger than the part the view is fitted to. */
+  setArea(width, height) {
+    this.area = { width, height };
+    this.resetFollow();
+  }
+
+  /** Back to the middle of the board at once. */
+  resetFollow() {
+    this.follow.set(0, 0, 0);
+    this.followGoal.set(0, 0, 0);
+    this.#place();
+  }
+
+  /**
+   * Ground distance from the point looked at to where a screen row (NDC y)
+   * meets the ground; positive = farther away (up the screen).
+   */
+  #groundAt(ndcY) {
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const a = Math.atan(ndcY * tanHalf);
+    const e = Math.asin(this.dir.y);
+    return (this.distance * Math.sin(a)) / Math.sin(e - a);
+  }
+
+  /**
+   * Keeps `pos` (world, on the ground) comfortably inside the view on a board
+   * bigger than the screen: nothing moves while the rocket is well inside;
+   * once it gets within FOLLOW_MARGIN of an edge of the free area, the view
+   * glides after it, never further than a little past the board's edge.
+   */
+  track(pos, dt, snap = false) {
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const yTop = 1 - (2 * this.insets.top) / this.height;
+    const yBottom = -1 + (2 * this.insets.bottom) / this.height;
+    const yMid = (yTop + yBottom) / 2;
+    const mid = this.#groundAt(yMid);
+    const far = this.#groundAt(yTop) - mid; // ground visible above the middle of the free area
+    const near = mid - this.#groundAt(yBottom); // …and below it
+    // Half the visible width, at the nearest (narrowest) row of the free area.
+    const halfW = this.distance * tanHalf * this.aspect * 0.9;
+
+    const g = this.followGoal;
+    const dzX = Math.max(0.5, halfW - FOLLOW_MARGIN);
+    const dzFar = Math.max(0.5, far - FOLLOW_MARGIN);
+    const dzNear = Math.max(0.5, near - FOLLOW_MARGIN);
+    if (pos.x - g.x > dzX) g.x = pos.x - dzX;
+    if (g.x - pos.x > dzX) g.x = pos.x + dzX;
+    if (g.z - pos.z > dzFar) g.z = pos.z + dzFar; // rocket far up the screen
+    if (pos.z - g.z > dzNear) g.z = pos.z - dzNear; // rocket near the bottom
+    // At most as far as shows the board's edge where the fitted view shows it
+    // (sideways, no further than a little snow past the edge).
+    const extraX = (this.area.width - this.board.width) / 2;
+    const extraZ = (this.area.height - this.board.height) / 2;
+    const rangeX = Math.max(0, Math.min(extraX, this.area.width / 2 + FOLLOW_EDGE - halfW / 0.9));
+    const rangeZ = Math.max(0, extraZ);
+    g.x = THREE.MathUtils.clamp(g.x, -rangeX, rangeX);
+    g.z = THREE.MathUtils.clamp(g.z, -rangeZ, rangeZ);
+
+    if (snap) this.follow.copy(g);
+    else this.follow.lerp(g, 1 - Math.exp(-dt * FOLLOW_SPEED));
+    this.#place();
   }
 
   /** Short zoom-in and back (e.g. when the boss appears). */
