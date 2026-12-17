@@ -85,12 +85,20 @@ function isEditable(node) {
   return node instanceof HTMLElement && (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.isContentEditable);
 }
 
-/** Offset (in cells) of a waiting Koliuchka inside the nest: 1, 2 side by side, 3-4 in a 2×2 block. */
+/** How many Koliuchky play in a round (see CONFIG.enemies.countByRound). */
+function enemyCount(round) {
+  const { countByRound: list, extraEveryRounds, maxCount } = CONFIG.enemies;
+  if (round <= list.length) return list[round - 1];
+  const extra = Math.floor((round - list.length - 1) / extraEveryRounds) + 1;
+  return Math.min(list[list.length - 1] + extra, maxCount);
+}
+
+/** Offset (in cells) of a waiting Koliuchka inside the nest: 1, 2 side by side, 3-4 in a 2×2 block, then 3 or 4 columns. */
 function nestSlotOffset(slot, count) {
   const gap = 0.44;
-  const cols = count <= 1 ? 1 : count <= 4 ? 2 : 3;
+  const cols = count <= 1 ? 1 : count <= 4 ? 2 : count <= 9 ? 3 : 4;
   const rows = Math.ceil(count / cols);
-  const x = ((slot % cols) - (cols - 1) / 2) * gap * (cols > 2 ? 0.8 : 1);
+  const x = ((slot % cols) - (cols - 1) / 2) * gap * (cols > 3 ? 0.6 : cols > 2 ? 0.8 : 1);
   const z = (Math.floor(slot / cols) - (rows - 1) / 2) * gap;
   return { x, z };
 }
@@ -263,9 +271,7 @@ export class Game {
   /** Create the round's Koliuchky: types in SPAWN_ORDER, leaving the nest one by one. */
   #spawnEnemies(round) {
     for (const v of this.enemyViews ?? []) v.dispose(this.renderer.scene);
-    const counts = CONFIG.enemies.countByRound;
-    const extra = this.mapIndex * CONFIG.growth.extraEnemiesPerGrowth; // a bigger square needs more of them
-    const count = counts[Math.min(round, counts.length) - 1] + extra;
+    const count = enemyCount(round);
     const { releaseInterval, releaseWindow } = CONFIG.enemies;
     const interval = count > 1 ? Math.min(releaseInterval, releaseWindow / (count - 1)) : releaseInterval;
     const speed = enemySpeed(round);

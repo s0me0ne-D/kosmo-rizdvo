@@ -43,7 +43,6 @@ export const CONFIG = {
   // stays). The view keeps the 11×11 scale and follows the rocket.
   growth: {
     everyRounds: 3,
-    extraEnemiesPerGrowth: 1, // more Koliuchky on bigger squares: 13×13 +1, 15×15 +2, 17×17 +3
   },
 
   // --- Balance (used from later steps) ---
@@ -84,8 +83,12 @@ export const CONFIG = {
     chaseTime: 20, // seconds of chasing between scatters
     ambushAhead: 4, // the ambusher aims this many cells ahead of the player
     wandererChaseRange: 5, // the wanderer only chases when this close (maze steps)
-    // Enemies per round: index = round - 1, the last value repeats.
-    countByRound: [2, 3, 3, 4],
+    // Enemies per round: index = round - 1. After the list ends one more
+    // Koliuchka joins every extraEveryRounds rounds, up to maxCount.
+    // Round 1: 2, 2-3: 3, 4-6: 4, 7-9: 5, 10-12: 6, 13-15: 7, 16-18: 8…
+    countByRound: [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7],
+    extraEveryRounds: 3,
+    maxCount: 10,
   },
   powerUps: {
     starEveryMin: 20, // seconds between stars (random in min..max)
