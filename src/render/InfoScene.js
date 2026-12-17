@@ -124,8 +124,8 @@ export class InfoScene {
     };
     this.stream = null; // { target, front, tail, active }
 
-    // Whether the buried gift is there this time (Game turns it off once it was found in a game).
-    this.secretEnabled = true;
+    // Whether the buried gift is there this time (Game decides before each visit).
+    this.secretEnabled = false;
     this.secret = null;
 
     this.raycaster = new THREE.Raycaster();

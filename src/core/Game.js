@@ -151,6 +151,7 @@ export class Game {
     this.nextLifeAt = CONFIG.player.extraLifeEvery;
     this.roundNumber = 1;
     this.knocks = 0; // enemies knocked during the current Festive spirit
+    this.secretShown = false; // the easter egg gift: once per page load (not kept in localStorage)
 
     // The view is always fitted to the first (smallest) square; bigger ones scroll.
     this.viewGrid = new Grid(level1);
@@ -233,7 +234,6 @@ export class Game {
     this.lives = CONFIG.player.startLives;
     this.nextLifeAt = CONFIG.player.extraLifeEvery;
     this.roundNumber = 1;
-    this.secretFound = false; // the easter egg gift counts once per game
     this.playTime = 0; // seconds of real play (pauses and the info page excluded), for the leaderboard
     this.run?.finish(); // a game left half-way (restart, menu) gets no result
     this.run = null; // the server-side clock of this game (startRun), set when play begins
@@ -650,16 +650,11 @@ export class Game {
     });
 
     // Easter egg: the gift under the info page's snow is worth points once per game.
+    // It adds to the current game's score (sent to the leaderboard with it at game over).
     bus.on('secretGift', () => {
-      const inGame = this.infoReturn === STATES.PLAYING || this.infoReturn === STATES.PAUSED;
-      if (inGame && !this.secretFound) {
-        this.secretFound = true;
-        const points = CONFIG.score.secretGift;
-        this.score.add(points);
-        this.infoButtons.say(`+${points.toLocaleString('uk-UA')} очок!`, 'Сварлюк розтопив сніг, а під ним був подарунок.');
-      } else {
-        this.infoButtons.say('Подарунок!', 'Знайди його під час гри, і він дасть 10 000 очок.');
-      }
+      const points = CONFIG.score.secretGift;
+      this.score.add(points);
+      this.infoButtons.say(`+${points.toLocaleString('uk-UA')} очок!`, 'Сварлюк розтопив сніг, а під ним був подарунок.');
     });
     bus.on('bossSteal', () => this.hud.banner('Сварлюк вкрав подарунок!', 1.6));
     bus.on('bossDefeated', () => {
@@ -679,8 +674,11 @@ export class Game {
     const from = this.fsm.name;
     if (![STATES.MENU, STATES.PLAYING, STATES.PAUSED].includes(from)) return false;
     this.infoReturn = from;
-    // Once found in this game, the buried gift is not there any more.
-    this.info.secretEnabled = !(this.secretFound && from !== STATES.MENU);
+    // The buried gift: only when the page is opened from a game, and only the
+    // first such time after the page was loaded (a reload brings it back).
+    const fromGame = from === STATES.PLAYING || from === STATES.PAUSED;
+    this.info.secretEnabled = fromGame && !this.secretShown;
+    if (this.info.secretEnabled) this.secretShown = true;
     this.fsm.set(STATES.INFO);
     return true;
   }
