@@ -67,6 +67,7 @@ export const CONFIG = {
     comboMax: 4, // x2, x3, x4
     star: 50, // picking up a star
     boss: 1000, // for defeating Svarliuk
+    secretGift: 10000, // easter egg: the gift under the info page's snow, once per game
   },
   enemies: {
     // Cells per second. Round 1 is gentle (about half the rocket's speed); every

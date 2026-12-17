@@ -6,11 +6,15 @@ import { MeltSnow, MAX_DEPTH } from './MeltSnow.js';
 import { snowCanvas, TILE } from './SnowField.js';
 import { furShells } from './Fur.js';
 import { snowRulesCanvas } from './SnowWriting.js';
+import { giftMesh } from './GiftModel.js';
 
 const PEE = 0xffeb7a; // light lemon
 const SPLASH_DROPS = 10;
 const SNOW_TOP = MAX_DEPTH + 0.02; // height of the info page's fresh snow layer
 const LEGS_TIME = 0.7; // seconds for the legs to step in or out
+// Easter egg: a gift buried in the snow; the stream can melt the snow off it.
+const SECRET_SIZE = 0.36; // its top stays just under the fresh snow
+const SECRET_REVEAL = 0.5; // how melted the snow over it must be to see and take it
 
 const easeOutBack = (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
 
@@ -120,6 +124,10 @@ export class InfoScene {
     };
     this.stream = null; // { target, front, tail, active }
 
+    // Whether the buried gift is there this time (Game turns it off once it was found in a game).
+    this.secretEnabled = true;
+    this.secret = null;
+
     this.raycaster = new THREE.Raycaster();
     this.ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SNOW_TOP);
     this.#bindPointer();
@@ -127,7 +135,7 @@ export class InfoScene {
 
   /** Builds the page for the current view; `boardSize` = the square's size in world units. */
   #build(boardSize) {
-    for (const o of [this.snow?.mesh, this.snow?.steam, this.legs]) if (o) this.group.remove(o);
+    for (const o of [this.snow?.mesh, this.snow?.steam, this.legs, this.secret?.mesh]) if (o) this.group.remove(o);
     if (this.snow) {
       this.snow.mesh.geometry.dispose();
       this.snow.mesh.material.map.dispose();
@@ -180,6 +188,20 @@ export class InfoScene {
     this.snow.mesh.position.copy(toGround(0, viewH * 0.07)).setY(SNOW_TOP);
     this.snow.mesh.updateMatrixWorld();
     this.group.add(this.snow.mesh, this.snow.steam);
+
+    // The buried gift: somewhere new on every visit, under the fresh snow.
+    this.secret = null;
+    if (this.secretEnabled) {
+      const spot = toGround((Math.random() - 0.5) * viewW * 0.6, (Math.random() * 0.55 - 0.28) * viewH);
+      const mesh = giftMesh(0xe8384f, SECRET_SIZE);
+      mesh.position.set(spot.x, 0.03 + (SECRET_SIZE * 0.85) / 2, spot.z);
+      mesh.rotation.y = Math.random() * Math.PI;
+      mesh.traverse((o) => {
+        if (o.material) o.material = o.material.clone();
+      });
+      this.group.add(mesh);
+      this.secret = { mesh, at: spot.setY(SNOW_TOP), revealed: false, taken: 0 };
+    }
 
     // Svarliuk's legs at the screen edges, tall enough to leave the top of the screen.
     this.legs = new THREE.Group();
@@ -267,6 +289,7 @@ export class InfoScene {
       if (!ready()) return;
       const p = this.#groundPoint(e);
       if (!p) return;
+      if (this.#takeSecret(e, p)) return;
       this.canvas.setPointerCapture?.(e.pointerId);
       this.stream = { target: p, front: 0, tail: 0, active: true };
     });
@@ -278,6 +301,52 @@ export class InfoScene {
     const up = () => this.#stopStream(false);
     this.canvas.addEventListener('pointerup', up);
     this.canvas.addEventListener('pointercancel', up);
+  }
+
+  /** A tap on the uncovered gift takes it (instead of starting the stream). */
+  #takeSecret(e, p) {
+    const s = this.secret;
+    if (!s?.revealed || s.taken) return false;
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.cam.camera);
+    const hit = this.raycaster.intersectObject(s.mesh, true).length > 0;
+    const near = Math.hypot(p.x - s.at.x, p.z - s.at.z) < SECRET_SIZE * 1.6;
+    if (!hit && !near) return false;
+    s.taken = 0.001;
+    bus.emit('secretGift');
+    return true;
+  }
+
+  #updateSecret(dt) {
+    const s = this.secret;
+    if (!s) return;
+    if (!s.revealed && this.snow.meltValue(s.at) > SECRET_REVEAL) {
+      s.revealed = true;
+      bus.emit('secretReveal');
+    }
+    if (s.revealed && !s.taken) {
+      // Shines so the player notices it can be taken.
+      const glow = 0.35 + 0.35 * Math.sin(this.time * 6);
+      s.mesh.traverse((o) => {
+        if (o.material?.emissive) {
+          o.material.emissive.setHex(0xffd76a);
+          o.material.emissiveIntensity = glow;
+        }
+      });
+    }
+    if (s.taken) {
+      // Pops out of the snow, spins and is gone.
+      s.taken += dt;
+      const k = Math.min(1, s.taken / 0.9);
+      s.mesh.position.y = 0.03 + (SECRET_SIZE * 0.85) / 2 + k * 1.6;
+      s.mesh.rotation.y += dt * 8;
+      s.mesh.scale.setScalar(Math.max(0.001, 1 + k * 0.6 - k * k * 1.6));
+      if (k >= 1) {
+        this.group.remove(s.mesh);
+        this.secret = null;
+      }
+    }
   }
 
   #stopStream(now) {
@@ -333,6 +402,7 @@ export class InfoScene {
     }
 
     if (this.group.visible) this.snow?.update(dt);
+    if (this.group.visible) this.#updateSecret(dt);
 
     // Stream.
     const st = this.stream;

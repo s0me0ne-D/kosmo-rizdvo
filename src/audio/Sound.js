@@ -62,6 +62,12 @@ export class Sound {
       [72, 67, 63, 55].forEach((n, i) => s.tone({ freq: hz(n), type: 'triangle', t: s.now + i * 0.13, vol: 0.25, decay: 0.25 }));
       s.noise({ vol: 0.2, decay: 0.5, freq: 400, to: 120, q: 1 });
     });
+    bus.on('secretReveal', () => {
+      [91, 96].forEach((n, i) => s.bell(hz(n), { t: s.now + i * 0.1, vol: 0.12, decay: 0.8 }));
+    });
+    bus.on('secretGift', () => {
+      [72, 76, 79, 84, 88, 91, 96].forEach((n, i) => s.bell(hz(n), { t: s.now + i * 0.07, vol: 0.2, decay: 0.9 }));
+    });
     bus.on('lifeGained', () => {
       [72, 76, 79, 84].forEach((n, i) => s.bell(hz(n), { t: s.now + i * 0.08, vol: 0.2, decay: 0.5 }));
     });

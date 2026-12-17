@@ -153,6 +153,8 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 - [x] Growing square (Denis, 2026-12-17, PR #48): every 3 rounds the map gets bigger, 11×11 → 13×13 → 15×15 → 17×17 (then it stays); from 15×15 one more Koliuchka. The view keeps the 11×11 scale and glides after the rocket once it is about 3 cells from the edge of the screen; arrows at the screen edge point to enemies out of view. DEV: N jumps to the next bigger square.
 
+- [x] Easter egg (Denis, 2026-12-17, PR #49): a gift is buried somewhere under the info page's snow (a new spot each visit). When Svarliuk's stream melts the snow over it, it shines and can be tapped: +10000 points once per game if the page was opened from a game (from the menu it only says so). `submit_score` allows that much more (re-run `supabase/schema.sql`).
+
 ## Stage F. Supabase leaderboard
 
 - [x] Step 16. Database and leaderboard client (2026-12-16, PR #38, #39)

@@ -431,3 +431,45 @@ body.touch .sound-btn {
     transform: translateX(-4px);
   }
 }
+
+/* Easter egg message on the info page. */
+.info-toast {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: min(420px, calc(100% - 140px));
+  padding: 12px 20px;
+  border-radius: 18px;
+  background: rgba(14, 22, 62, 0.88);
+  border: 2px solid #ffc94a;
+  color: #f3f1ea;
+  font-family: 'Rubik', system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.info-toast[hidden] {
+  display: none;
+}
+.info-toast b {
+  font-size: clamp(22px, 4vw, 30px);
+  color: #ffc94a;
+}
+.info-toast span {
+  font-size: 15px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .info-toast.show {
+    animation: toast-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -16px) scale(0.85);
+  }
+}

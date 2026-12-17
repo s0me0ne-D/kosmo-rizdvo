@@ -108,6 +108,15 @@ export class MeltSnow {
     this.hot.copy(world);
   }
 
+  /** How melted the snow is at a world point (0 = fresh, 1 = through). */
+  meltValue(world) {
+    const local = this.mesh.worldToLocal(world.clone());
+    const c = Math.round(((local.x + this.width / 2) / this.width) * this.segX);
+    const r = Math.round(((this.depth / 2 - local.y) / this.depth) * this.segY);
+    if (c < 0 || r < 0 || c > this.segX || r > this.segY) return 0;
+    return this.melt[r * (this.segX + 1) + c];
+  }
+
   update(dt) {
     // Normals make the hollow catch the light; recompute a few times a second at most.
     this.normalTimer -= dt;
