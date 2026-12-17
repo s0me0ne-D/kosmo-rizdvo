@@ -25,7 +25,28 @@ export class InfoButtons {
       });
       btn.addEventListener('pointerdown', (e) => e.stopPropagation());
     }
-    root.append(this.open, this.back);
+    this.toast = document.createElement('div');
+    this.toast.className = 'info-toast';
+    this.toast.hidden = true;
+    root.append(this.open, this.back, this.toast);
+  }
+
+  /** A short message on the info page (the easter egg). */
+  say(title, text, seconds = 3.5) {
+    this.toast.replaceChildren();
+    const b = document.createElement('b');
+    b.textContent = title;
+    const p = document.createElement('span');
+    p.textContent = text;
+    this.toast.append(b, p);
+    this.toast.hidden = false;
+    this.toast.classList.remove('show');
+    void this.toast.offsetWidth; // restart the animation
+    this.toast.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      this.toast.hidden = true;
+    }, seconds * 1000);
   }
 
   /** mode: 'game' (show "i"), 'info' (show "back"), 'none' (show neither). */

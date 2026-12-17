@@ -122,6 +122,8 @@ grant execute on function public.start_run(uuid) to anon, authenticated;
 --     Both together stay under 450 points/s, so the cap is 500 points/s.
 --   * Points per round on top of that: Svarliuk's defeat (1000), stars (50) and
 --     launcher hits (100) => 2000 per reached round.
+--   * Easter egg: the gift buried under the info page's snow gives 10000 points
+--     once per game (CONFIG.score.secretGift), so that much more is allowed.
 --   * Rounds per time. Clearing level 1 (57 candies + 4 gifts) needs at least
 --     ~11 s of flying even on turbo, plus the 3 s "round complete" screen, so a
 --     new round cannot come faster than every 8 s.
@@ -153,6 +155,7 @@ as $$
 declare
   c_points_per_second constant integer := 500;
   c_points_per_round  constant integer := 2000;
+  c_secret_bonus      constant integer := 10000;
   c_seconds_per_round constant integer := 8;
   c_max_duration_ms   constant integer := 3 * 60 * 60 * 1000;
   c_session_cooldown  constant interval := interval '3 seconds';
@@ -193,7 +196,7 @@ begin
     raise exception 'impossible_result' using errcode = '22023';
   end if;
 
-  if p_score > c_points_per_second * v_seconds + c_points_per_round * p_round then
+  if p_score > c_points_per_second * v_seconds + c_points_per_round * p_round + c_secret_bonus then
     raise exception 'impossible_result' using errcode = '22023';
   end if;
 
