@@ -473,3 +473,8 @@ body.touch .sound-btn {
     transform: translate(-50%, -16px) scale(0.85);
   }
 }
+
+/* The easter egg gift, once uncovered, can be taken: a hand instead of the crosshair. */
+canvas.info-mode.secret-hover {
+  cursor: pointer;
+}
