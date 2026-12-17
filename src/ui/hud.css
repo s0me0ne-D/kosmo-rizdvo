@@ -385,3 +385,49 @@ body.touch .sound-btn {
   /* below the pause button */
   top: calc(max(10px, env(safe-area-inset-top)) + 58px);
 }
+
+/* Arrows at the screen edge to enemies out of view (bigger squares). */
+.enemy-arrows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.enemy-arrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.enemy-arrow[hidden] {
+  display: none;
+}
+/* A rounded triangle pointing right (rotated toward the enemy). */
+.enemy-arrow i {
+  position: absolute;
+  left: -14px;
+  top: -11px;
+  width: 26px;
+  height: 22px;
+  background: var(--c, #e8384f);
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 22% 50%);
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8));
+  opacity: 0.92;
+}
+.enemy-arrow.boss i {
+  left: -18px;
+  top: -14px;
+  width: 34px;
+  height: 28px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .enemy-arrow i {
+    animation: arrow-pulse 0.9s ease-in-out infinite;
+  }
+}
+@keyframes arrow-pulse {
+  50% {
+    transform: translateX(-4px);
+  }
+}

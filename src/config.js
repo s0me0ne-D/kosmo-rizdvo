@@ -39,6 +39,13 @@ export const CONFIG = {
     winPause: 3, // seconds on the "round complete" screen
   },
 
+  // The square grows every few rounds (11×11 → 13×13 → 15×15 → 17×17, then
+  // stays). The view keeps the 11×11 scale and follows the rocket.
+  growth: {
+    everyRounds: 3,
+    extraEnemiesFrom: 2, // map index (0 = 11×11) from which one more Koliuchka joins
+  },
+
   // --- Balance (used from later steps) ---
   player: {
     // Cells per second while gliding one step. Like classic maze-chase games,
