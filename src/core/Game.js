@@ -264,8 +264,10 @@ export class Game {
   #spawnEnemies(round) {
     for (const v of this.enemyViews ?? []) v.dispose(this.renderer.scene);
     const counts = CONFIG.enemies.countByRound;
-    const extra = this.mapIndex >= CONFIG.growth.extraEnemiesFrom ? 1 : 0; // a bigger square needs more of them
+    const extra = this.mapIndex * CONFIG.growth.extraEnemiesPerGrowth; // a bigger square needs more of them
     const count = counts[Math.min(round, counts.length) - 1] + extra;
+    const { releaseInterval, releaseWindow } = CONFIG.enemies;
+    const interval = count > 1 ? Math.min(releaseInterval, releaseWindow / (count - 1)) : releaseInterval;
     const speed = enemySpeed(round);
     this.enemies = Array.from({ length: count }, (_, i) => {
       const type = SPAWN_ORDER[i % SPAWN_ORDER.length];
@@ -273,7 +275,7 @@ export class Game {
         type,
         corner: this.corners[i % this.corners.length],
         speed,
-        delay: CONFIG.enemies.firstExitDelay + i * CONFIG.enemies.releaseInterval,
+        delay: CONFIG.enemies.firstExitDelay + i * interval,
       });
     });
     this.enemyViews = this.enemies.map((e) => new EnemyView(this.renderer.scene, this.grid, e));
