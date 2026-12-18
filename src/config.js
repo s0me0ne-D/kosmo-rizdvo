@@ -43,7 +43,6 @@ export const CONFIG = {
   // stays). The view keeps the 11×11 scale and follows the rocket.
   growth: {
     everyRounds: 3,
-    extraEnemiesFrom: 2, // map index (0 = 11×11) from which one more Koliuchka joins
   },
 
   // --- Balance (used from later steps) ---
@@ -78,13 +77,18 @@ export const CONFIG = {
     maxSpeed: 3.6,
     hitDistance: 0.45, // cells between centres that count as a touch (models are smaller now)
     firstExitDelay: 3, // seconds in the nest at the start of a round / after a hit
-    releaseInterval: 5, // seconds between nest exits
+    releaseInterval: 5, // seconds between nest exits…
+    releaseWindow: 18, // …but with many Koliuchky they all leave within this many seconds of the first
     scatterTime: 7, // seconds each enemy heads to its own corner
     chaseTime: 20, // seconds of chasing between scatters
     ambushAhead: 4, // the ambusher aims this many cells ahead of the player
     wandererChaseRange: 5, // the wanderer only chases when this close (maze steps)
-    // Enemies per round: index = round - 1, the last value repeats.
-    countByRound: [2, 3, 3, 4],
+    // Enemies per round: index = round - 1. After the list ends one more
+    // Koliuchka joins every extraEveryRounds rounds, up to maxCount.
+    // Round 1: 2, 2-3: 3, 4-6: 4, 7-9: 5, 10-12: 6, 13-15: 7, 16-18: 8…
+    countByRound: [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7],
+    extraEveryRounds: 3,
+    maxCount: 10,
   },
   powerUps: {
     starEveryMin: 20, // seconds between stars (random in min..max)
