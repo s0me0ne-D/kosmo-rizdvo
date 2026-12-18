@@ -269,7 +269,7 @@ export function initLeaderboard() {
 
 // ---- Names ----
 export const NAME_MIN = 2;
-export const NAME_MAX = 16;
+export const NAME_MAX = 24;
 const NAME_RE = /^[A-Za-zА-Яа-яҐЄІЇґєії0-9 _'ʼ-]+$/;
 
 /** Trims and collapses spaces (the server does the same). */
@@ -277,7 +277,7 @@ export function cleanName(name) {
   return String(name ?? '').trim().replace(/\s+/g, ' ');
 }
 
-/** Same rule as the server: 2-16 Ukrainian/Latin letters, digits, space, _, - and the apostrophe. */
+/** Same rule as the server: 2-24 Ukrainian/Latin letters, digits, space, _, - and the apostrophe. */
 export function isValidName(name) {
   return name.length >= NAME_MIN && name.length <= NAME_MAX && NAME_RE.test(name);
 }

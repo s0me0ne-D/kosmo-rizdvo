@@ -4,7 +4,7 @@ import { isOffensive } from '../systems/NameFilter.js';
 import { HEROES } from '../render/heroes/index.js';
 import { HeroPreview } from '../render/HeroPreview.js';
 
-const NAME_HINT = 'Ім’я: 2–16 символів (літери, цифри, пробіл, _ або -)';
+const NAME_HINT = 'Ім’я: 2–24 символи (літери, цифри, пробіл, _ або -)';
 const MY_IDS = 'myScoreIds'; // ids of this device's results in the world table, to highlight them
 
 /**
