@@ -155,6 +155,8 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 
 - [x] Easter egg (Denis, 2026-12-17, PR #49): a gift is buried somewhere under the info page's snow (a new spot each visit). When Svarliuk's stream melts the snow over it, it shines and can be tapped: +10000 points added to the current game's score. It is buried only when the page is opened from a game (playing or paused), and only on the first such visit after the page loads; a reload brings it back (PR #50). `submit_score` allows that much more (applied to the Supabase project on 2026-12-17).
 
+- [x] Site description (Denis, 2026-12-18): the page title is now "Космо-Різдво: новорічна 3D-гра в браузері" (no "гра на ракеті"); the meta and manifest descriptions tell the story: help the cosmonaut save Christmas from Svarliuk on the snowy old-town square.
+
 - [x] Longer player names (Denis, 2026-12-18): 2–24 characters instead of 2–16, in the game and in `submit_score` + the `scores` table check (applied to the Supabase project on 2026-12-18). Long names in the top 10 end with "…".
 
 ## Stage F. Supabase leaderboard
