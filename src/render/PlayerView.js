@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { CONFIG } from '../config.js';
-import { makeAstronaut } from './Astronaut.js';
+import { heroById } from './heroes/index.js';
+import { Sparkles } from './heroes/Sparkles.js';
 
-const { colors } = CONFIG;
-
-// Yaw (rotation around Y) that points the rocket's nose (+Z of the model) along each direction.
+// Yaw (rotation around Y) that points the hero's nose (+Z of the model) along each direction.
 const YAW = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 };
 
+const ZERO = new THREE.Vector3();
 const HOVER = 0.5; // height above the ground
 const MODEL_SCALE = 1.4; // placeholder is drawn a bit larger than a cell for readability
 const TURN_SPEED = 14; // how fast the model turns to the new heading
@@ -18,11 +17,16 @@ function angleDelta(a, b) {
 }
 
 /**
- * Rocket with a cosmonaut riding it, made of primitives. Reads the Player's state and shows it;
- * never changes game logic.
+ * The player's hero (the cosmonaut's rocket, Santa's sleigh or Rudolph), made of
+ * primitives. Reads the Player's state and shows it; never changes game logic.
  */
 export class PlayerView {
-  constructor(scene, grid) {
+  /**
+   * @param scene
+   * @param grid
+   * @param {string} heroId one of HEROES (astronaut, santa, reindeer)
+   */
+  constructor(scene, grid, heroId) {
     this.grid = grid;
     this.root = new THREE.Group();
     this.root.name = 'player';
@@ -33,48 +37,14 @@ export class PlayerView {
     this.root.add(this.body);
 
     const s = grid.cellSize;
-    const white = new THREE.MeshStandardMaterial({ color: colors.rocketBody, roughness: 0.4, metalness: 0.2 });
-    const red = new THREE.MeshStandardMaterial({ color: colors.rocketAccent, roughness: 0.5 });
+    this.heroId = heroById(heroId).id;
+    this.hero = heroById(heroId).build(s);
+    this.body.add(this.hero.model);
+    // Santa and Rudolph leave magic dust behind; it lives in the scene so it stays where it fell.
+    this.sparkles = this.hero.trail ? new Sparkles(scene) : null;
+    this.at = new THREE.Vector3();
 
-    // The rocket lies horizontally, nose towards +Z.
-    const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * s, 0.2 * s, 0.5 * s, 14), white);
-    hull.rotation.x = Math.PI / 2;
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.17 * s, 0.3 * s, 14), red);
-    nose.rotation.x = Math.PI / 2;
-    nose.position.z = 0.4 * s;
-    const window_ = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08 * s, 12, 8),
-      new THREE.MeshStandardMaterial({ color: 0x7fd3ff, emissive: 0x1a5a8a, roughness: 0.1 }),
-    );
-    window_.position.set(0, 0.11 * s, 0.2 * s);
-
-    const finGeo = new THREE.BoxGeometry(0.03 * s, 0.22 * s, 0.18 * s);
-    // No fin points straight up, so the cosmonaut's back (and the logo) stays in view.
-    const fins = [Math.PI / 3, Math.PI, -Math.PI / 3].map((a) => {
-      const fin = new THREE.Mesh(finGeo, red);
-      const pivot = new THREE.Group();
-      fin.position.y = 0.2 * s;
-      pivot.add(fin);
-      pivot.rotation.z = a;
-      pivot.position.z = -0.2 * s;
-      return pivot;
-    });
-
-    this.flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.12 * s, 0.35 * s, 10),
-      new THREE.MeshBasicMaterial({ color: colors.rocketFlame, transparent: true, opacity: 0.9 }),
-    );
-    this.flame.rotation.x = -Math.PI / 2;
-    this.flame.position.z = -0.4 * s;
-    this.flameZ = this.flame.position.z;
-
-    // The cosmonaut rides astride, with the team logo on his backpack.
-    this.astronaut = makeAstronaut(s);
-    this.astronaut.position.z = -0.02 * s;
-    this.astronaut.scale.setScalar(1.15);
-    this.body.add(hull, nose, window_, ...fins, this.flame, this.astronaut);
-
-    // Magnet power-up: a soft golden ring around the rocket.
+    // Magnet power-up: a soft golden ring around the hero.
     this.magnetRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.55 * s, 0.025 * s, 8, 40),
       new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.7 }),
@@ -82,7 +52,7 @@ export class PlayerView {
     this.magnetRing.rotation.x = Math.PI / 2;
     this.magnetRing.visible = false;
     this.root.add(this.magnetRing);
-    // Launcher power-up: a small striped tube along the right side of the hull.
+    // Launcher power-up: a small striped tube along the right side.
     this.launcher = new THREE.Group();
     const tube = new THREE.Mesh(
       new THREE.CylinderGeometry(0.05 * s, 0.05 * s, 0.32 * s, 10),
@@ -95,13 +65,11 @@ export class PlayerView {
     );
     band.position.z = 0.08 * s;
     this.launcher.add(tube, band);
-    this.launcher.position.set(0.21 * s, 0.02 * s, 0.04 * s);
+    this.launcher.position.copy(this.hero.launcher);
     this.launcher.visible = false;
+    tube.castShadow = band.castShadow = true;
     this.body.add(this.launcher);
     this.power = null; // active power-up type, set by Game
-    this.body.traverse((o) => {
-      if (o.isMesh && o !== this.flame) o.castShadow = true;
-    });
 
     this.yaw = YAW.up;
     this.bank = 0;
@@ -111,6 +79,13 @@ export class PlayerView {
 
   set visible(v) {
     this.root.visible = v;
+    if (this.sparkles) this.sparkles.visible = v;
+  }
+
+  /** Removes the hero (and its dust) from the scene. */
+  dispose() {
+    this.root.parent?.remove(this.root);
+    this.sparkles?.dispose();
   }
 
   /** Snap to the player's state (on spawn) without easing. */
@@ -144,18 +119,23 @@ export class PlayerView {
     this.root.rotation.y = this.yaw;
     this.body.rotation.z = this.bank;
 
-    // Gentle hover bob; flame flickers and grows while moving.
+    // Gentle hover bob.
     this.root.position.y = HOVER + Math.sin(this.time * 3) * 0.05;
     // Blink while invulnerable after losing a life.
     this.body.visible = player.invulnerable > 0 ? Math.floor(this.time * 10) % 2 === 0 : true;
 
     const turbo = this.power === 'turbo';
-    const thrust = (player.moving ? 1 : 0.45) * (turbo ? 1.9 : 1);
-    this.flame.scale.set(turbo ? 1.3 : 1, thrust * (0.85 + Math.random() * 0.3), turbo ? 1.3 : 1);
-    this.flame.position.z = this.flameZ - (turbo ? 0.1 : 0);
-    this.flame.material.color.setHex(turbo ? 0x6fd3ff : colors.rocketFlame);
+    this.hero.update(this.time, dt, { moving: player.moving, turbo });
+    if (this.sparkles) {
+      const rate = ((player.moving ? 70 : 16) * (turbo ? 1.8 : 1)) / this.hero.trail.length;
+      const color = this.hero.trailColor(turbo);
+      this.root.updateMatrixWorld();
+      if (this.body.visible) {
+        for (const o of this.hero.trail) this.sparkles.emit(o.getWorldPosition(this.at), ZERO, rate, dt, color);
+      }
+      this.sparkles.update(dt, this.time);
+    }
 
-    this.astronaut.userData.animate(this.time, player.moving);
     this.launcher.visible = this.power === 'launcher';
     this.magnetRing.visible = this.power === 'magnet';
     if (this.magnetRing.visible) {

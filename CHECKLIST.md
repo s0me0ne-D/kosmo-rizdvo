@@ -178,6 +178,7 @@ Plan: [Step-by-step tasks](https://claude.ai/artifact/6LDrSXYp9WnDFmxCxYDVKw) ·
 ## Stage G. Visuals and levels
 
 - [ ] Step 18. Real world and rocket models
+- [x] **Hero picker** (2026-12-18, Denis's request): "Грати" opens "Обери героя" with a turning 3D preview (its own small WebGL canvas, drawn only while open). Three flying heroes: the cosmonaut's rocket, Santa in a lacquered sleigh (gold-painted panels, gilded runners, velvet seat, lantern, sack of presents, waving arm, fur trims and beard), and Rudolph (shell fur with a cream mane and belly, velvet antlers, glowing red nose with a small red light, collar with bells, flying gallop). Santa and Rudolph leave twinkling magic dust; turbo changes its colour. The choice is kept in localStorage (`hero`). Models live in `src/render/heroes/`; PlayerView takes a hero id.
 - [ ] Step 19. Svarliuk and Koliuchky models
 - [ ] Step 20. Festive effects
 - [ ] Step 21. Five levels, endless cycles and balance

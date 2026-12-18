@@ -7,6 +7,8 @@ import { InfoButtons } from '../ui/InfoButtons.js';
 import { Grid } from '../world/Grid.js';
 import { buildLevel } from '../world/LevelBuilder.js';
 import { PlayerView } from '../render/PlayerView.js';
+import { heroById, DEFAULT_HERO } from '../render/heroes/index.js';
+import { Storage } from './Storage.js';
 import { Player } from '../entities/Player.js';
 import { Input } from '../input/Input.js';
 import { Keyboard } from '../input/Keyboard.js';
@@ -137,6 +139,8 @@ export class Game {
     }
     this.menu = new Menu(ui, {
       onPlay: () => this.play(),
+      hero: () => this.heroId,
+      setHero: (id) => this.setHero(id),
       onResume: () => this.togglePause(),
       onRestart: () => this.restart(),
       onMenu: () => this.fsm.set(STATES.MENU),
@@ -162,6 +166,7 @@ export class Game {
     this.secretShown = false; // the easter egg gift: once per page load (not kept in localStorage)
 
     // The view is always fitted to the first (smallest) square; bigger ones scroll.
+    this.heroId = heroById(Storage.get('hero', DEFAULT_HERO)).id;
     this.viewGrid = new Grid(level1);
     this.arrows = new EnemyArrows(ui);
     this.loadLevel(0);
@@ -191,10 +196,10 @@ export class Game {
     this.camera.fitToBoard(this.viewGrid.worldWidth, this.viewGrid.worldDepth);
     this.camera.setArea(this.grid.worldWidth, this.grid.worldDepth);
 
-    if (this.playerView) this.renderer.scene.remove(this.playerView.root);
+    this.playerView?.dispose();
     this.startCell = this.grid.find(CONFIG.tiles.PLAYER) ?? { x: 1, y: 1 };
     this.player = new Player(this.grid, this.startCell);
-    this.playerView = new PlayerView(this.renderer.scene, this.grid);
+    this.playerView = new PlayerView(this.renderer.scene, this.grid, this.heroId);
     this.playerView.snap(this.player);
 
     this.items = new Collectibles(this.grid, bus);
@@ -729,6 +734,19 @@ export class Game {
     this.menu.hide();
     this.camera.stopOrbit();
     this.openInfo();
+  }
+
+  /** The hero picker: swaps the player's model (on the board behind the menu too) and remembers it. */
+  setHero(id) {
+    id = heroById(id).id;
+    if (id === this.heroId) return;
+    this.heroId = id;
+    Storage.set('hero', id);
+    const visible = this.playerView.root.visible;
+    this.playerView.dispose();
+    this.playerView = new PlayerView(this.renderer.scene, this.grid, id);
+    this.playerView.snap(this.player);
+    this.playerView.visible = visible;
   }
 
   /** "Заново" on pause and "Ще раз" after game over: a new game right away. */

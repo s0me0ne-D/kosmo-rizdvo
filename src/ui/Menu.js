@@ -1,6 +1,8 @@
 import { Storage } from '../core/Storage.js';
 import { cleanName, isValidName, NAME_MAX } from '../net/Leaderboard.js';
 import { isOffensive } from '../systems/NameFilter.js';
+import { HEROES } from '../render/heroes/index.js';
+import { HeroPreview } from '../render/HeroPreview.js';
 
 const NAME_HINT = 'Ім’я: 2–16 символів (літери, цифри, пробіл, _ або -)';
 const MY_IDS = 'myScoreIds'; // ids of this device's results in the world table, to highlight them
@@ -16,6 +18,8 @@ export class Menu {
    * @param {HTMLElement} root UI layer
    * @param {object} h handlers and settings access
    * @param {() => void} h.onPlay
+   * @param {() => string} h.hero id of the chosen hero
+   * @param {(id: string) => void} h.setHero
    * @param {() => void} h.onResume
    * @param {() => void} h.onRestart
    * @param {() => void} h.onMenu
@@ -37,6 +41,7 @@ export class Menu {
     this.readyAt = 0;
 
     this.#main();
+    this.#hero();
     this.#records();
     this.#settings();
     this.#pause();
@@ -54,6 +59,7 @@ export class Menu {
   show(name, data) {
     const s = this.screens[name];
     if (!s) return;
+    if (this.current && this.current !== name) this.screens[this.current].leave?.();
     s.fill?.(data);
     for (const other of Object.values(this.screens)) other.el.classList.toggle('shown', other === s);
     this.el.classList.add('open');
@@ -62,12 +68,13 @@ export class Menu {
     this.readyAt = performance.now() + (s.guard ?? 0);
     // Keyboard focus on the first control; on touch screens it would only look like a pressed button
     // (and focusing the name field would pop up the keyboard).
-    if (!this.h.touch) this.#focus(0);
+    if (!this.h.touch) this.#focus(s.focus ?? 0);
     else document.activeElement?.blur?.();
     this.el.classList.remove('typing');
   }
 
   hide() {
+    if (this.current) this.screens[this.current].leave?.();
     for (const s of Object.values(this.screens)) s.el.classList.remove('shown');
     this.el.classList.remove('open');
     this.current = null;
@@ -99,6 +106,7 @@ export class Menu {
       }
       return true;
     }
+    if (s.onKey?.(e)) return true;
     switch (e.code) {
       case 'ArrowUp':
       case 'KeyW':
@@ -185,12 +193,78 @@ export class Menu {
       logo,
       tagline,
       this.#list(
-        this.#button('Грати', () => this.h.onPlay(), 'primary'),
+        this.#button('Грати', () => this.show('hero'), 'primary'),
         this.#button('Рекорди', () => this.show('records')),
         this.#button('Як грати', () => this.h.onInfo()),
         this.#button('Налаштування', () => this.show('settings')),
       ),
     );
+  }
+
+  /** "Обери героя": a turning 3D preview, the three heroes and "Грати". */
+  #hero() {
+    const s = this.#screen('hero', { title: 'Обери героя', className: 'menu-hero', back: () => this.show('main') });
+    const stage = el('div', 'hero-stage');
+    const name = el('h3', 'hero-name');
+    const about = el('p', 'hero-about');
+    const tabs = el('div', 'menu-tabs hero-tabs');
+    tabs.setAttribute('role', 'radiogroup');
+    tabs.setAttribute('aria-label', 'Герой');
+    const prev = this.#button('‹', () => step(-1), 'hero-arrow');
+    const next = this.#button('›', () => step(1), 'hero-arrow');
+    prev.setAttribute('aria-label', 'Попередній герой');
+    next.setAttribute('aria-label', 'Наступний герой');
+    prev.tabIndex = next.tabIndex = -1; // the keyboard uses ← → instead
+    stage.append(prev, next);
+    const buttons = HEROES.map((hero) => {
+      const b = this.#button(hero.name, () => pick(hero.id), 'tab hero-tab');
+      b.setAttribute('role', 'radio');
+      b.dataset.hero = hero.id;
+      return b;
+    });
+    tabs.append(...buttons);
+    const play = this.#button('Грати', () => this.h.onPlay(), 'primary');
+    s.el.append(stage, name, about, tabs, this.#list(play, this.#button('Назад', () => this.show('main'))));
+    s.focus = HEROES.length; // "Грати"
+
+    let preview = null;
+    const pick = (id) => {
+      const hero = HEROES.find((h) => h.id === id) ?? HEROES[0];
+      this.h.setHero(hero.id);
+      name.textContent = hero.name;
+      about.textContent = hero.about;
+      for (const b of buttons) {
+        const on = b.dataset.hero === hero.id;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-checked', String(on));
+      }
+      preview?.show(hero.id);
+    };
+    const step = (d) => {
+      const i = HEROES.findIndex((h) => h.id === this.h.hero());
+      pick(HEROES[(i + d + HEROES.length) % HEROES.length].id);
+    };
+    s.fill = () => {
+      // The preview's WebGL canvas is made the first time the picker opens.
+      if (!preview) {
+        try {
+          preview = new HeroPreview();
+          stage.prepend(preview.canvas);
+        } catch {
+          stage.hidden = true; // no second WebGL context: the names are enough
+        }
+      }
+      pick(this.h.hero());
+      preview?.start();
+    };
+    s.leave = () => preview?.stop();
+    // ← → switch the hero; ↑ ↓ move between the buttons as everywhere else.
+    s.onKey = (e) => {
+      if (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight' && e.code !== 'KeyA' && e.code !== 'KeyD') return false;
+      e.preventDefault();
+      step(e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : 1);
+      return true;
+    };
   }
 
   #records() {
