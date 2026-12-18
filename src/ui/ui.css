@@ -476,3 +476,64 @@
 .go-top .menu-sub {
   margin: 10px 0 4px;
 }
+
+/* ---- Hero picker: turning 3D preview, the three heroes, "Грати" ---- */
+.hero-stage {
+  position: relative;
+  height: clamp(170px, 34vh, 280px);
+  margin: 4px -8px 0;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 70%, rgba(120, 160, 255, 0.22), rgba(10, 16, 48, 0) 70%);
+}
+.hero-stage[hidden] {
+  display: none;
+}
+.hero-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.menu-btn.hero-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 30px;
+  line-height: 1;
+}
+.menu-btn.hero-arrow:first-of-type {
+  left: 0;
+}
+.menu-btn.hero-arrow:last-of-type {
+  right: 0;
+}
+.hero-name {
+  margin: 4px 0 2px;
+  font-size: clamp(22px, 5vw, 28px);
+  font-weight: 800;
+  color: #ffd77a;
+}
+.hero-about {
+  margin: 0 auto 12px;
+  max-width: 34ch;
+  min-height: 2.6em;
+  font-size: 15px;
+  line-height: 1.35;
+  color: #dfe6ff;
+}
+.hero-tabs .menu-btn.tab {
+  min-width: 0;
+  flex: 1;
+  padding: 0 10px;
+}
+.menu-hero .menu-list {
+  margin-top: 14px;
+}
+@media (max-width: 400px) {
+  .hero-tabs .menu-btn.tab {
+    font-size: 15px;
+    padding: 0 6px;
+  }
+}
