@@ -488,9 +488,10 @@ export function makeSantaHero(s) {
     if (o.isMesh) o.castShadow = true;
   });
   // A small warm light from the lantern makes the sleigh glow on the snow.
-  const lamp = new THREE.PointLight(0xffb44a, 0.5, 1.6 * s, 2);
-  lamp.position.set(0.14 * s, 0.1 * s, 0.4 * s);
-  model.add(lamp);
+  // (The view owns the real light and places it here, see PlayerView.)
+  const lamp = { anchor: new THREE.Object3D(), color: 0xffb44a, intensity: 0.5, distance: 1.6 * s };
+  lamp.anchor.position.set(0.14 * s, 0.1 * s, 0.4 * s);
+  model.add(lamp.anchor);
 
   // Magic dust comes off the back of both runners.
   const trail = [-1, 1].map((side) => {
@@ -505,6 +506,7 @@ export function makeSantaHero(s) {
     model,
     launcher: new THREE.Vector3(0.24 * s, 0.0, 0.0),
     trail,
+    light: lamp,
     trailColor: (turbo) => (turbo ? 0x9fe4ff : 0xffd36a),
     update(t, dt, { moving, turbo }) {
       rig.rotation.x = Math.sin(t * 2.1) * 0.03 - (moving ? 0.04 : 0);
