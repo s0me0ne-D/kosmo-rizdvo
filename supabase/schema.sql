@@ -18,13 +18,17 @@
 -- ---------------------------------------------------------------------------
 create table if not exists public.scores (
   id            bigint generated always as identity primary key,
-  name          text        not null check (char_length(name) between 2 and 16),
+  name          text        not null check (char_length(name) between 2 and 24),
   score         integer     not null check (score >= 0),
   round_reached integer     not null check (round_reached >= 1),          -- endless game: no upper bound
   duration_ms   integer     not null check (duration_ms between 1000 and 10800000), -- 1 s .. 3 h, pauses excluded
   session_id    uuid        not null,
   created_at    timestamptz not null default now()
 );
+
+-- Names were 2-16 characters at first; databases created then get the new limit here.
+alter table public.scores drop constraint if exists scores_name_check;
+alter table public.scores add constraint scores_name_check check (char_length(name) between 2 and 24);
 
 comment on table public.scores is 'Kosmo-Rizdvo world leaderboard. Written only through submit_score().';
 
@@ -169,9 +173,9 @@ declare
   v_started timestamptz;
 begin
   -- Name: trim, collapse inner spaces, then allow only Ukrainian/Latin letters,
-  -- digits, space, _, - and the apostrophe (2-16 characters).
+  -- digits, space, _, - and the apostrophe (2-24 characters).
   v_name := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
-  if char_length(v_name) < 2 or char_length(v_name) > 16
+  if char_length(v_name) < 2 or char_length(v_name) > 24
      or v_name !~ '^[A-Za-zА-Яа-яҐЄІЇґєії0-9 _''ʼ-]+$' then
     raise exception 'invalid_name' using errcode = '22023';
   end if;
