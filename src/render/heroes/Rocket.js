@@ -50,6 +50,10 @@ export function makeRocketHero(s) {
   astronaut.position.z = -0.02 * s;
   astronaut.scale.setScalar(1.15);
   model.add(hull, nose, window_, ...fins, flame, astronaut);
+  // The flame's glow on the snow; the view owns the real light (see PlayerView).
+  const light = { anchor: new THREE.Object3D(), color: colors.rocketFlame, intensity: 0.4, distance: 1.2 * s };
+  light.anchor.position.z = -0.5 * s;
+  model.add(light.anchor);
   model.traverse((o) => {
     if (o.isMesh && o !== flame) o.castShadow = true;
   });
@@ -57,11 +61,14 @@ export function makeRocketHero(s) {
   return {
     model,
     launcher: new THREE.Vector3(0.21 * s, 0.02 * s, 0.04 * s),
+    light,
     update(t, dt, { moving, turbo }) {
       const thrust = (moving ? 1 : 0.45) * (turbo ? 1.9 : 1);
       flame.scale.set(turbo ? 1.3 : 1, thrust * (0.85 + Math.random() * 0.3), turbo ? 1.3 : 1);
       flame.position.z = flameZ - (turbo ? 0.1 : 0);
       flame.material.color.setHex(turbo ? 0x6fd3ff : colors.rocketFlame);
+      light.color = turbo ? 0x6fd3ff : colors.rocketFlame;
+      light.intensity = 0.25 + thrust * 0.2;
       astronaut.userData.animate(t, moving);
     },
   };

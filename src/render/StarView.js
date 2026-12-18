@@ -40,7 +40,11 @@ export class StarView {
     this.mesh.castShadow = true;
     this.light = new THREE.PointLight(0xffc94a, 3, 3, 1.5);
     this.root = new THREE.Group();
-    this.root.add(this.mesh, this.light);
+    this.root.add(this.mesh);
+    // The light stays in the scene and is only dimmed: hiding it would change the
+    // number of lights, and three.js would recompile every material (a freeze).
+    this.light.intensity = 0;
+    scene.add(this.light);
     this.root.visible = false;
     this.time = 0;
     this.shown = true;
@@ -53,6 +57,7 @@ export class StarView {
 
   dispose(scene) {
     scene.remove(this.root);
+    scene.remove(this.light);
   }
 
   render(dt) {
@@ -60,6 +65,7 @@ export class StarView {
     const star = this.powerUps.star;
     if (!star || !this.shown) {
       this.root.visible = false;
+      this.light.intensity = 0;
       return;
     }
     const blinking = star.ttl < CONFIG.powerUps.starBlinkTime;
@@ -67,6 +73,7 @@ export class StarView {
     const p = this.grid.toWorld(star.x, star.y);
     this.root.position.set(p.x, 0.55 + Math.sin(this.time * 3) * 0.08, p.z);
     this.mesh.rotation.y += dt * 2.2;
-    this.light.intensity = 2.5 + Math.sin(this.time * 6) * 0.8;
+    this.light.position.copy(this.root.position);
+    this.light.intensity = this.root.visible ? 2.5 + Math.sin(this.time * 6) * 0.8 : 0;
   }
 }

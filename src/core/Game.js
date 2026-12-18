@@ -6,8 +6,8 @@ import { InfoScene } from '../render/InfoScene.js';
 import { InfoButtons } from '../ui/InfoButtons.js';
 import { Grid } from '../world/Grid.js';
 import { buildLevel } from '../world/LevelBuilder.js';
-import { PlayerView } from '../render/PlayerView.js';
-import { heroById, DEFAULT_HERO } from '../render/heroes/index.js';
+import { PlayerView, buildHero } from '../render/PlayerView.js';
+import { heroById, DEFAULT_HERO, HEROES } from '../render/heroes/index.js';
 import { Storage } from './Storage.js';
 import { Player } from '../entities/Player.js';
 import { Input } from '../input/Input.js';
@@ -764,6 +764,34 @@ export class Game {
   start() {
     this.fsm.set(STATES.MENU);
     this.loop.start();
+    this.#warmHeroes();
+  }
+
+  /**
+   * Builds the other heroes and compiles their shaders in the background a few
+   * seconds after the start, so picking one later doesn't freeze the game.
+   */
+  #warmHeroes() {
+    const r = this.renderer.renderer;
+    const scene = this.renderer.scene;
+    const queue = HEROES.map((h) => h.id).filter((id) => id !== this.heroId);
+    const next = () => {
+      const id = queue.shift();
+      if (!id) return;
+      const hero = buildHero(id, this.grid.cellSize);
+      if (hero.model.parent) return next(); // already on screen
+      const holder = new THREE.Group();
+      holder.add(hero.model);
+      holder.position.copy(this.playerView.root.position);
+      Promise.resolve(r.compileAsync(holder, this.camera.camera, scene))
+        .catch(() => {})
+        .finally(() => {
+          // Still not shown (the player might have picked it meanwhile): let go of it.
+          if (hero.model.parent === holder) holder.remove(hero.model);
+          setTimeout(next, 400);
+        });
+    };
+    setTimeout(next, 2500);
   }
 
   render(alpha, frameDt) {

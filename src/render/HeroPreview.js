@@ -50,6 +50,10 @@ export class HeroPreview {
     snow.receiveShadow = true;
     this.scene.add(snow);
 
+    // The hero's lamp or glowing nose (one light for all heroes, see PlayerView).
+    this.light = new THREE.PointLight(0xffffff, 0, 1, 2);
+    this.scene.add(this.light);
+
     this.turn = new THREE.Group();
     this.scene.add(this.turn);
     this.sparkles = new Sparkles(this.scene, 0.06);
@@ -59,16 +63,43 @@ export class HeroPreview {
     this.frame = this.frame.bind(this);
   }
 
-  /** Shows the hero with this id. */
-  show(id) {
-    if (this.id === id) return;
-    this.id = id;
+  #model(id) {
     if (!this.models.has(id)) {
       const def = HEROES.find((h) => h.id === id) ?? HEROES[0];
       const hero = def.build(1);
       hero.model.scale.setScalar(1.25);
       this.models.set(id, hero);
     }
+    return this.models.get(id);
+  }
+
+  /** Builds the other heroes and compiles their shaders in the background, so switching is instant. */
+  warm() {
+    if (this.warmed) return;
+    this.warmed = true;
+    const queue = HEROES.map((h) => h.id).filter((id) => id !== this.id);
+    const next = () => {
+      const id = queue.shift();
+      if (!id) return;
+      const hero = this.#model(id);
+      if (hero.model.parent) return next(); // already on the turntable
+      const holder = new THREE.Group();
+      holder.add(hero.model);
+      Promise.resolve(this.renderer.compileAsync(holder, this.camera, this.scene))
+        .catch(() => {})
+        .finally(() => {
+          if (hero.model.parent === holder) holder.remove(hero.model);
+          setTimeout(next, 150);
+        });
+    };
+    setTimeout(next, 300);
+  }
+
+  /** Shows the hero with this id. */
+  show(id) {
+    if (this.id === id) return;
+    this.id = id;
+    this.#model(id);
     this.turn.clear();
     this.hero = this.models.get(id);
     this.turn.add(this.hero.model);
@@ -78,6 +109,7 @@ export class HeroPreview {
   start() {
     if (this.running) return;
     this.running = true;
+    this.warm();
     this.last = performance.now();
     requestAnimationFrame(this.frame);
   }
@@ -123,6 +155,11 @@ export class HeroPreview {
       const at = new THREE.Vector3();
       for (const o of this.hero.trail) this.sparkles.emit(o.getWorldPosition(at), back, 40, dt, this.hero.trailColor(false), 0.03);
     }
+    const l = this.hero.light;
+    l.anchor.getWorldPosition(this.light.position);
+    this.light.color.setHex(l.color);
+    this.light.distance = l.distance * 1.25;
+    this.light.intensity = l.intensity;
     this.sparkles.update(dt, this.time);
     this.renderer.render(this.scene, this.camera);
   }

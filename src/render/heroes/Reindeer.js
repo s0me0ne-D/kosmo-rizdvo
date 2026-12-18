@@ -102,9 +102,10 @@ export function makeReindeerHero(s) {
   const halo = glowSprite(0xff3a3a, 0.16);
   halo.position.copy(nose.position).add(new THREE.Vector3(0, 0, 0.01));
   head.add(halo);
-  const noseLight = new THREE.PointLight(0xff2a2a, 0.35, 0.9 * s, 2);
-  noseLight.position.copy(nose.position);
-  head.add(noseLight);
+  // Where the red light shines from; the view owns the real light (see PlayerView).
+  const noseLight = { anchor: new THREE.Object3D(), color: 0xff2a2a, intensity: 0.35, distance: 0.9 * s };
+  noseLight.anchor.position.copy(nose.position);
+  head.add(noseLight.anchor);
   const darkGloss = new THREE.MeshPhysicalMaterial({ color: 0x0a0605, roughness: 0.05, clearcoat: 1 });
   for (const side of [-1, 1]) {
     // Big dark eyes with a catch-light.
@@ -235,6 +236,7 @@ export function makeReindeerHero(s) {
     model,
     launcher: new THREE.Vector3(0.15 * s, 0.03 * s, 0.0),
     trail,
+    light: noseLight,
     trailColor: (turbo) => (turbo ? 0xff6a5a : 0xffd8a0),
     update(t, dt, { moving, turbo }) {
       // Flying gallop: a faster beat while moving.

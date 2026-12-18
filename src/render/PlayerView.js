@@ -11,6 +11,15 @@ const MODEL_SCALE = 1.4; // placeholder is drawn a bit larger than a cell for re
 const TURN_SPEED = 14; // how fast the model turns to the new heading
 const MAX_BANK = 0.5; // radians of roll while turning
 
+// Built heroes, kept so that a new map or switching back to a hero doesn't build
+// (and compile) it all over again. Only one PlayerView shows a hero at a time.
+const built = new Map();
+export function buildHero(id, s) {
+  const key = `${id}@${s}`;
+  if (!built.has(key)) built.set(key, heroById(id).build(s));
+  return built.get(key);
+}
+
 /** Shortest signed angle from a to b. */
 function angleDelta(a, b) {
   return Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -38,8 +47,13 @@ export class PlayerView {
 
     const s = grid.cellSize;
     this.heroId = heroById(heroId).id;
-    this.hero = heroById(heroId).build(s);
+    this.hero = buildHero(this.heroId, s);
     this.body.add(this.hero.model);
+    // One light that never leaves the scene or gets hidden (only dimmed to 0): adding,
+    // removing or hiding a light makes three.js recompile every material, a long freeze.
+    const l = this.hero.light;
+    this.light = new THREE.PointLight(l.color, 0, l.distance, 2);
+    scene.add(this.light);
     // Santa and Rudolph leave magic dust behind; it lives in the scene so it stays where it fell.
     this.sparkles = this.hero.trail ? new Sparkles(scene) : null;
     this.at = new THREE.Vector3();
@@ -84,7 +98,9 @@ export class PlayerView {
 
   /** Removes the hero (and its dust) from the scene. */
   dispose() {
+    this.body.remove(this.hero.model);
     this.root.parent?.remove(this.root);
+    this.light.parent?.remove(this.light);
     this.sparkles?.dispose();
   }
 
@@ -135,6 +151,11 @@ export class PlayerView {
       }
       this.sparkles.update(dt, this.time);
     }
+
+    const l = this.hero.light;
+    l.anchor.getWorldPosition(this.light.position);
+    this.light.color.setHex(l.color);
+    this.light.intensity = this.root.visible && this.body.visible ? l.intensity : 0;
 
     this.launcher.visible = this.power === 'launcher';
     this.magnetRing.visible = this.power === 'magnet';
